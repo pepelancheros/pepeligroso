@@ -292,11 +292,10 @@ export function PhotographyView() {
           <section className="photography__hero">
             <p className="photography__hero-eyebrow">Through my eyes</p>
             <h1 className="photography__hero-title">
-              VISUAL <span className="red-text">STORIES</span>
+              PLANET <span className="red-text">EARTH</span>
             </h1>
             <p className="photography__hero-description">
-              I find life in traveling with my camera — a
-              collection of places, stories and memories.
+              welcome to some of the moments where the world has awed me the most.
             </p>
           </section>
 
