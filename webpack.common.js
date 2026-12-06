@@ -32,8 +32,25 @@ module.exports = {
         test: /\.(mp4|webm|mov)$/i,
         type: "asset/resource",
       },
+      // Tailwind va en .css plano: v4 no se lleva bien con Sass, así que cada
+      // tipo de archivo tiene su propia cadena de loaders.
+      // Solo el CSS propio pasa por PostCSS; el de librerías (aos.css) va directo.
       {
-        test: /\.(scss|css)$/,
+        test: /\.css$/,
+        include: path.resolve(__dirname, "node_modules"),
+        use: ["style-loader", "css-loader"],
+      },
+      {
+        test: /\.css$/,
+        include: path.resolve(__dirname, "src"),
+        use: [
+          "style-loader",
+          { loader: "css-loader", options: { importLoaders: 1 } },
+          "postcss-loader",
+        ],
+      },
+      {
+        test: /\.scss$/,
         use: ["style-loader", "css-loader", "sass-loader"],
       },
     ],

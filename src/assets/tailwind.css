@@ -1,0 +1,50 @@
+/*
+ * Tailwind v4 sin preflight (el reset global): mientras Home y Photography
+ * sigan en SCSS/BEM, el reset cambiaría márgenes de títulos, listas e
+ * imágenes. Cuando termine la migración se agrega:
+ *   @import "tailwindcss/preflight.css" layer(base);
+ *
+ * Ojo con la cascada: estas capas (@layer) pierden contra el CSS sin capa, o
+ * sea contra todo el SCSS. Si un elemento tiene una clase BEM y una utilidad
+ * que tocan la misma propiedad, gana la BEM.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+/* source(none) + @source: solo escanea src/, no los .md ni dist/ */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../";
+
+/*
+ * Tokens del design system (espejo de _variables.scss). Si cambias uno,
+ * cámbialo en los dos lados hasta que el SCSS desaparezca.
+ *
+ * Se borra la paleta por defecto de Tailwind (--color-*: initial) para que
+ * solo existan los colores de la marca: bg-red-500 es #a41623, no el rojo
+ * de Tailwind, y bg-pink-400 directamente no existe.
+ *
+ * No hace falta mapear el spacing: la escala de Tailwind es múltiplo de
+ * 4px (p-4 = 16px = $size-16, p-6 = 24px = $size-24...). El breakpoint
+ * md (48rem) coincide con el min-width: 48em que usa Home.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+
+  --color-black-500: #384347;
+  --color-gray-200: #d9d9d9;
+  --color-gray-800: #424242;
+  --color-red-500: #a41623;
+  --color-beige-500: #efe5df;
+  --color-green-500: #597656;
+  --color-blue-300: #0f52ba;
+  --color-blue-500: #07004d;
+
+  /* Tema oscuro de Photography */
+  --color-photo-bg: #0a0a0a;
+
+  --font-display: "TuskerGrotesk", sans-serif;
+  --font-body: "Montserrat", sans-serif;
+  --font-mono: "Space Mono", monospace;
+}
