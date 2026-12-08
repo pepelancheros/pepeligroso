@@ -28,6 +28,12 @@ module.exports = {
         test: /\.(png|svg|jpg|jpeg|gif)$/i,
         type: "asset/inline",
       },
+      // Textures and large images ship as separate files instead of base64
+      // inside the JS bundle.
+      {
+        test: /\.webp$/i,
+        type: "asset/resource",
+      },
       {
         test: /\.(mp4|webm|mov)$/i,
         type: "asset/resource",
