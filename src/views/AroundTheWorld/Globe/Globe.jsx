@@ -12,12 +12,18 @@ import {
   Vector3,
 } from "three";
 import worldMapUrl from "../../../assets/images/around-the-world/world-map-temp.webp";
+import { slerpUnitVectors, vector3ToLatLon } from "../../../utilities/geo.js";
 import {
-  latLonToVector3,
-  slerpUnitVectors,
-  vector3ToLatLon,
-} from "../../../utilities/geo.js";
-import { getPhase } from "../tripTimeline.js";
+  createFlightPath,
+  easeInOut,
+  getArcAltitude,
+  getArcPoint,
+  getFlownPointCount,
+  getRoutePosition,
+  writeLookahead,
+} from "../flightPath.js";
+import { Route } from "../Route/Route.jsx";
+import { Plane } from "../Plane/Plane.jsx";
 
 // Scene colors come from the brand palette in src/assets/tailwind.css.
 const LIGHT_COLOR = "#ffffff"; // white
@@ -40,7 +46,9 @@ function getFitDistance(fill, aspect) {
 // Extra yaw (radians) at t = 0; the intro unwinds it, so the globe spins in.
 const INTRO_SPIN = 2.4;
 
-const easeInOut = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
+// Extra camera distance at mid-flight, per radian of leg: long flights pull
+// back to show more of the arc, short hops barely move.
+const FLIGHT_ZOOM_OUT = 0.11;
 
 // Rotation that puts the point (lat, lon) in front of the camera, which
 // looks down -Z from +Z. Euler order XYZ applies Y first, then X:
@@ -56,24 +64,20 @@ function getFacingRotation(lat, lon) {
 const facing = new Vector3();
 
 // Everything the globe does is a pure function of t: scrolling back plays
-// it in reverse for free.
-function getGlobePose(t, stopVectors, aspect) {
-  const phase = getPhase(t, stopVectors.length);
-
-  if (phase.kind === "flight") {
-    slerpUnitVectors(
-      stopVectors[phase.stopIndex],
-      stopVectors[phase.stopIndex + 1],
-      easeInOut(phase.progress),
-      facing
-    );
-  } else {
-    facing.copy(stopVectors[phase.stopIndex]);
-  }
+// it in reverse for free. The point under the plane always faces the camera,
+// so the plane can stay put in the middle of the screen.
+function getGlobePose({ phase, leg, s }, aspect) {
+  slerpUnitVectors(leg.from, leg.to, s, facing);
 
   const { lat, lon } = vector3ToLatLon(facing);
   const rotation = getFacingRotation(lat, lon);
   let distance = getFitDistance(GLOBE_FILL, aspect);
+
+  if (phase.kind === "flight") {
+    // sin(π·progress): 0 at takeoff and landing, 1 at mid-flight.
+    distance *=
+      1 + FLIGHT_ZOOM_OUT * leg.angle * Math.sin(Math.PI * phase.progress);
+  }
 
   if (phase.kind === "intro") {
     const e = easeInOut(phase.progress);
@@ -136,8 +140,55 @@ const haloShader = {
   `,
 };
 
-function GlobeScene({ tRef, stops }) {
+// Plane heading, measured on screen two route points apart: the plane's own
+// point and one this far ahead (radians of arc).
+const HEADING_LOOKAHEAD = 0.04;
+// How fast the heading catches up when the direction changes (at a stop the
+// next leg can point somewhere else). Higher = snappier.
+const HEADING_DAMPING = 6;
+
+const PLANE_BASE_SCALE = 0.85;
+const PLANE_SCALE_PER_ALTITUDE = 4.5; // higher = closer to the camera = bigger
+// The shadow drifts down-right as the plane climbs, as if lit from the
+// upper left like the globe.
+const SHADOW_OFFSET_X = 170; // px per unit of altitude
+const SHADOW_OFFSET_Y = 240;
+
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+// Shortest signed difference between two angles, in (-π, π].
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+const behind = new Vector3();
+const ahead = new Vector3();
+
+// Direction of travel on screen, in radians clockwise from "up" (the same
+// convention as CSS rotate). null if the two points land on the same pixel.
+function getScreenHeading(leg, s, globe, camera, size) {
+  const step = HEADING_LOOKAHEAD / leg.angle;
+  // At the end of a leg there is nothing ahead: look behind instead.
+  const [s1, s2] = s + step <= 1 ? [s, s + step] : [s - step, s];
+
+  // Route points live in the globe's local space. matrixWorld carries them
+  // to world space (applies the globe's rotation), then project() runs them
+  // through the camera: view matrix, projection matrix and the divide by w.
+  // The result is NDC: x and y from -1 to 1 across the canvas.
+  getArcPoint(leg, s1, behind).applyMatrix4(globe.matrixWorld).project(camera);
+  getArcPoint(leg, s2, ahead).applyMatrix4(globe.matrixWorld).project(camera);
+
+  // NDC → pixels. NDC y points up and CSS y points down, hence the minus.
+  const dx = ((ahead.x - behind.x) * size.width) / 2;
+  const dy = (-(ahead.y - behind.y) * size.height) / 2;
+  if (Math.hypot(dx, dy) < 0.3) return null;
+
+  return Math.atan2(dx, -dy);
+}
+
+function GlobeScene({ tRef, stops, planeRef, shadowRef }) {
   const globeRef = useRef(null);
+  const lookaheadRef = useRef(null);
+  const flownRef = useRef(null);
+  const markersRef = useRef([]);
+  const headingRef = useRef(null);
   const gl = useThree((state) => state.gl);
 
   const map = useTexture(worldMapUrl, (texture) => {
@@ -147,10 +198,12 @@ function GlobeScene({ tRef, stops }) {
   });
   const gradientMap = useToonGradient();
 
-  const stopVectors = useMemo(
-    () => stops.map((stop) => latLonToVector3(stop.lat, stop.lon)),
-    [stops]
-  );
+  const path = useMemo(() => createFlightPath(stops), [stops]);
+  // Scratch array for the per-dot alphas, reused every frame.
+  const lookaheadAlphas = useRef(null);
+  if (lookaheadAlphas.current?.length !== path.positions.length / 3) {
+    lookaheadAlphas.current = new Float32Array(path.positions.length / 3);
+  }
 
   const haloUniforms = useMemo(
     () => ({ color: { value: new Color(HALO_COLOR) }, opacity: { value: 0.35 } }),
@@ -160,15 +213,55 @@ function GlobeScene({ tRef, stops }) {
   // Runs before every rendered frame (~60 times a second). Reading t from a
   // ref and writing straight to the three objects skips React entirely: no
   // state, no re-render, just numbers on the mesh.
-  useFrame(({ camera, size }) => {
-    const { rotation, distance } = getGlobePose(
-      tRef.current,
-      stopVectors,
-      size.width / size.height
-    );
+  useFrame(({ camera, size }, delta) => {
+    const route = getRoutePosition(tRef.current, path.legs);
+    const { phase, leg, s } = route;
+    const { rotation, distance } = getGlobePose(route, size.width / size.height);
 
-    globeRef.current.rotation.set(rotation.x, rotation.y, 0);
+    const globe = globeRef.current;
+    globe.rotation.set(rotation.x, rotation.y, 0);
     camera.position.set(0, 0, distance);
+
+    // Reveal the flown route: the GPU draws only the first N red dots.
+    flownRef.current.geometry.setDrawRange(0, getFlownPointCount(leg, s));
+
+    // Fade the stretch ahead dot by dot. needsUpdate re-sends the buffer to
+    // the GPU (a few KB, fine every frame).
+    const colors = lookaheadRef.current.geometry.attributes.color;
+    const alphas = lookaheadAlphas.current;
+    const visibleStops = writeLookahead(route, alphas);
+    for (let i = 0; i < alphas.length; i++) colors.setW(i, alphas[i]);
+    colors.needsUpdate = true;
+    markersRef.current.forEach((marker, i) => {
+      marker.visible = i < visibleStops;
+    });
+
+    // three refreshes these matrices inside render(), which runs after this
+    // callback. Projecting now needs this frame's values, not last frame's.
+    globe.updateMatrixWorld();
+    camera.updateMatrixWorld();
+
+    const target = getScreenHeading(leg, s, globe, camera, size);
+    if (target !== null) {
+      headingRef.current =
+        headingRef.current === null
+          ? target
+          : headingRef.current +
+            wrapAngle(target - headingRef.current) *
+              (1 - Math.exp(-HEADING_DAMPING * delta));
+    }
+
+    const altitude = getArcAltitude(leg, s);
+    const scale = PLANE_BASE_SCALE + altitude * PLANE_SCALE_PER_ALTITUDE;
+    // Fades in over the last third of the intro, as the first stop settles
+    // under it: earlier, it would hover over a random patch of ocean.
+    const opacity =
+      phase.kind === "intro" ? clamp01((phase.progress - 0.65) / 0.3) : 1;
+
+    planeRef.current.style.opacity = opacity;
+    planeRef.current.style.transform = `rotate(${headingRef.current ?? 0}rad) scale(${scale})`;
+    shadowRef.current.style.opacity = opacity * 0.5;
+    shadowRef.current.style.transform = `translate(${altitude * SHADOW_OFFSET_X}px, ${altitude * SHADOW_OFFSET_Y}px) scale(${scale * 0.9})`;
   });
 
   return (
@@ -186,6 +279,12 @@ function GlobeScene({ tRef, stops }) {
           <sphereGeometry args={[1, 96, 64]} />
           <meshToonMaterial map={map} gradientMap={gradientMap} />
         </mesh>
+        <Route
+          path={path}
+          lookaheadRef={lookaheadRef}
+          flownRef={flownRef}
+          markersRef={markersRef}
+        />
       </group>
 
       {/* Outside the group: a sphere looks the same however it turns. */}
@@ -228,6 +327,10 @@ const STATUS_CLASSES =
   "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm text-beige-500";
 
 export function Globe({ tRef, stops }) {
+  // DOM nodes outside the canvas, written by the frame loop inside it.
+  const planeRef = useRef(null);
+  const shadowRef = useRef(null);
+
   return (
     <div className="absolute inset-0">
       <GlobeErrorBoundary>
@@ -247,8 +350,14 @@ export function Globe({ tRef, stops }) {
             // Purely visual: let wheel and touch fall through to the page scroll.
             style={{ pointerEvents: "none" }}
           >
-            <GlobeScene tRef={tRef} stops={stops} />
+            <GlobeScene
+              tRef={tRef}
+              stops={stops}
+              planeRef={planeRef}
+              shadowRef={shadowRef}
+            />
           </Canvas>
+          <Plane planeRef={planeRef} shadowRef={shadowRef} />
         </Suspense>
       </GlobeErrorBoundary>
     </div>
