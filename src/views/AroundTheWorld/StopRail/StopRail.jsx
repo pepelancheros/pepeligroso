@@ -37,14 +37,14 @@ export function StopRail({
             className="group absolute top-0 -ml-[22px] size-11 cursor-pointer rounded-full border-0 bg-transparent p-0 outline-offset-[-6px] focus-visible:outline-2 focus-visible:outline-beige-500"
           >
             <span
-              className={`absolute left-1/2 top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full border-2 transition-[scale,background-color,border-color] duration-200 ${
+              className={`absolute left-1/2 top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full border-2 transition-[scale,background-color,border-color] duration-200 motion-reduce:transition-none ${
                 isReached
                   ? "border-red-500 bg-red-500"
                   : "border-beige-500/60 bg-blue-500"
               } ${isActive ? "scale-150" : ""}`}
             />
             <span
-              className={`absolute bottom-full left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-sm bg-blue-500 px-1.5 py-0.5 font-body text-xs text-beige-500 transition-opacity duration-200 md:block ${
+              className={`absolute bottom-full left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-sm bg-blue-500 px-1.5 py-0.5 font-body text-xs text-beige-500 transition-opacity duration-200 motion-reduce:transition-none md:block ${
                 isActive
                   ? "opacity-100"
                   : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"

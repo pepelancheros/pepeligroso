@@ -21,7 +21,8 @@ function PlaneIcon() {
 /**
  * HTML layer over the canvas: the plane never moves, the globe turns under
  * it. Tailwind centers both elements (left/top 50% + the `translate`
- * property); the globe's frame loop writes `transform` and `opacity` inline.
+ * property); the globe's frame loop writes `transform` (heading, size, bank)
+ * and `opacity`.
  * The two stack: `translate` runs before `transform`. So never put a
  * transform utility (rotate-*, scale-*) here, it would be overwritten.
  */

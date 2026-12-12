@@ -3,6 +3,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion.jsx";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -10,9 +11,10 @@ gsap.registerPlugin(ScrollTrigger);
 // Off under prefers-reduced-motion: the returned ref stays null.
 export function useSmoothScroll() {
   const lenisRef = useRef(null);
+  const reduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reduceMotion) return;
 
     const lenis = new Lenis();
     lenisRef.current = lenis;
@@ -32,7 +34,7 @@ export function useSmoothScroll() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [reduceMotion]);
 
   return lenisRef;
 }

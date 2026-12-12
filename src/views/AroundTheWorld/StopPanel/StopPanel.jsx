@@ -14,7 +14,9 @@ function UpcomingList({ stops }) {
             {stop.arrival && (
               <span className="text-beige-500/60">
                 {" · "}
-                <time dateTime={stop.arrival}>{formatArrival(stop.arrival)}</time>
+                <time dateTime={stop.arrival}>
+                  {formatArrival(stop.arrival)}
+                </time>
               </span>
             )}
           </li>
@@ -35,13 +37,17 @@ export function StopPanel({ stop, stopIndex, upcomingStops }) {
       // GSAP animates this element's transform: no Tailwind transform utilities.
       className="invisible [grid-area:1/1]"
     >
-      {isCurrent && (
-        <p className="m-0 mb-2 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 md:mb-3">
-          We’re here
-        </p>
-      )}
-      {/* Tusker's caps rise above leading-none, hence the gap. */}
-      <p className={`${LABEL_CLASSES} mb-3 md:mb-4`}>{stop.country}</p>
+      {/* Tusker's caps rise above leading-none, hence the gap below. On
+          phones the badge shares the country's line: the last panel is the
+          tallest, and a row less keeps it clear of the plane. */}
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 md:mb-4 md:block">
+        {isCurrent && (
+          <p className="m-0 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 md:mb-3">
+            We’re here
+          </p>
+        )}
+        <p className={LABEL_CLASSES}>{stop.country}</p>
+      </div>
       <h2 className="m-0 font-display text-5xl font-normal uppercase leading-none md:text-7xl">
         {stop.city}
       </h2>

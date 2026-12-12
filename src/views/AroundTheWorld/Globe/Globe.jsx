@@ -1,4 +1,11 @@
-import { Component, Suspense, useEffect, useMemo, useRef } from "react";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import {
@@ -24,6 +31,8 @@ import {
 } from "../flightPath.js";
 import { Route, UpcomingRoute } from "../Route/Route.jsx";
 import { Plane } from "../Plane/Plane.jsx";
+import { StaticRouteMap } from "../StaticRouteMap/StaticRouteMap.jsx";
+import { usePrefersReducedMotion } from "../../../utilities/usePrefersReducedMotion.jsx";
 
 // Scene colors come from the brand palette in src/assets/tailwind.css.
 const LIGHT_COLOR = "#ffffff"; // white
@@ -66,20 +75,21 @@ const facing = new Vector3();
 // Everything the globe does is a pure function of t: scrolling back plays
 // it in reverse for free. The point under the plane always faces the camera,
 // so the plane can stay put in the middle of the screen.
-function getGlobePose({ phase, leg, s }, aspect) {
+function getGlobePose({ phase, leg, s }, aspect, reduceMotion) {
   slerpUnitVectors(leg.from, leg.to, s, facing);
 
   const { lat, lon } = vector3ToLatLon(facing);
   const rotation = getFacingRotation(lat, lon);
   let distance = getFitDistance(GLOBE_FILL, aspect);
 
-  if (phase.kind === "flight") {
+  if (phase.kind === "flight" && !reduceMotion) {
     // sin(π·progress): 0 at takeoff and landing, 1 at mid-flight.
     distance *=
       1 + FLIGHT_ZOOM_OUT * leg.angle * Math.sin(Math.PI * phase.progress);
   }
 
-  if (phase.kind === "intro") {
+  // Reduced motion: the globe starts already facing the first stop.
+  if (phase.kind === "intro" && !reduceMotion) {
     const e = easeInOut(phase.progress);
     rotation.y -= (1 - e) * INTRO_SPIN;
     rotation.x *= e;
@@ -143,9 +153,15 @@ const haloShader = {
 // Plane heading, measured on screen two route points apart: the plane's own
 // point and one this far ahead (radians of arc).
 const HEADING_LOOKAHEAD = 0.04;
-// How fast the heading catches up when the direction changes (at a stop the
-// next leg can point somewhere else). Higher = snappier.
-const HEADING_DAMPING = 6;
+// How fast the heading catches up when the direction changes (on takeoff the
+// new leg can point somewhere else). Higher = snappier.
+const HEADING_DAMPING = 4;
+
+// Bank (roll toward the inside of a turn), driven by how fast the heading is
+// changing: radians of roll per radian/second of turn, capped.
+const BANK_PER_TURN_RATE = 0.2;
+const MAX_BANK = MathUtils.degToRad(35);
+const BANK_DAMPING = 5;
 
 const PLANE_BASE_SCALE = 0.85;
 const PLANE_SCALE_PER_ALTITUDE = 4.5; // higher = closer to the camera = bigger
@@ -153,6 +169,8 @@ const PLANE_SCALE_PER_ALTITUDE = 4.5; // higher = closer to the camera = bigger
 // upper left like the globe.
 const SHADOW_OFFSET_X = 170; // px per unit of altitude
 const SHADOW_OFFSET_Y = 240;
+// CSS perspective for the bank, in px. Smaller = stronger foreshortening.
+const PLANE_PERSPECTIVE = 240;
 
 // A third of the flown route's density, so the dots read as dotted.
 const UPCOMING_PATH_DENSITY = { pointsPerRadian: 45, minPointsPerLeg: 3 };
@@ -171,6 +189,20 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const behind = new Vector3();
 const ahead = new Vector3();
+
+// Frame-rate independent easing: the share of the remaining distance to
+// cover this frame. 1 - e^(-k·dt) moves the same amount per second at 30
+// or 120 fps.
+const damp = (damping, delta) => 1 - Math.exp(-damping * delta);
+
+// Leg and position the plane's nose is measured on. Parked at a stop, it
+// keeps facing the way it arrived and turns on takeoff, in the air.
+function getHeadingSource({ phase, leg, s }, legs) {
+  if (phase.kind === "stop" && phase.stopIndex > 0) {
+    return { leg: legs[phase.stopIndex - 1], s: 1 };
+  }
+  return { leg, s };
+}
 
 // Direction of travel on screen, in radians clockwise from "up" (the same
 // convention as CSS rotate). null if the two points land on the same pixel.
@@ -209,7 +241,8 @@ function GlobeScene({
   const pulseRef = useRef(null);
   const upcomingRef = useRef(null);
   const upcomingMaterialsRef = useRef(null);
-  const headingRef = useRef(null);
+  // Smoothed plane state, carried between frames. null = not placed yet.
+  const motionRef = useRef({ heading: null, bank: 0 });
   const gl = useThree((state) => state.gl);
 
   const map = useTexture(worldMapUrl, (texture) => {
@@ -230,10 +263,7 @@ function GlobeScene({
         : null,
     [stops, upcomingStops]
   );
-  const reduceMotion = useMemo(
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    []
-  );
+  const reduceMotion = usePrefersReducedMotion();
   // Scratch array for the per-dot alphas, reused every frame.
   const lookaheadAlphas = useRef(null);
   if (lookaheadAlphas.current?.length !== path.positions.length / 3) {
@@ -241,7 +271,10 @@ function GlobeScene({
   }
 
   const haloUniforms = useMemo(
-    () => ({ color: { value: new Color(HALO_COLOR) }, opacity: { value: 0.35 } }),
+    () => ({
+      color: { value: new Color(HALO_COLOR) },
+      opacity: { value: 0.35 },
+    }),
     []
   );
 
@@ -251,9 +284,14 @@ function GlobeScene({
   useFrame(({ camera, size, clock }, delta) => {
     const route = getRoutePosition(tRef.current, path.legs);
     const { phase, leg, s } = route;
-    const { rotation, distance } = getGlobePose(route, size.width / size.height);
-
+    const { rotation, distance } = getGlobePose(
+      route,
+      size.width / size.height,
+      reduceMotion
+    );
+    const motion = motionRef.current;
     const globe = globeRef.current;
+
     globe.rotation.set(rotation.x, rotation.y, 0);
     camera.position.set(0, 0, distance);
 
@@ -301,15 +339,29 @@ function GlobeScene({
     globe.updateMatrixWorld();
     camera.updateMatrixWorld();
 
-    const target = getScreenHeading(leg, s, globe, camera, size);
+    const nose = getHeadingSource(route, path.legs);
+    const target = getScreenHeading(nose.leg, nose.s, globe, camera, size);
+    let bankTarget = 0;
     if (target !== null) {
-      headingRef.current =
-        headingRef.current === null
-          ? target
-          : headingRef.current +
-            wrapAngle(target - headingRef.current) *
-              (1 - Math.exp(-HEADING_DAMPING * delta));
+      if (reduceMotion || motion.heading === null) {
+        motion.heading = target;
+      } else {
+        const turn =
+          wrapAngle(target - motion.heading) * damp(HEADING_DAMPING, delta);
+        motion.heading += turn;
+        // Turn rate in rad/s; a right turn (clockwise) rolls right.
+        if (delta > 0) {
+          bankTarget = MathUtils.clamp(
+            (turn / delta) * BANK_PER_TURN_RATE,
+            -MAX_BANK,
+            MAX_BANK
+          );
+        }
+      }
     }
+    motion.bank = reduceMotion
+      ? 0
+      : MathUtils.lerp(motion.bank, bankTarget, damp(BANK_DAMPING, delta));
 
     const altitude = getArcAltitude(leg, s);
     const scale = PLANE_BASE_SCALE + altitude * PLANE_SCALE_PER_ALTITUDE;
@@ -319,7 +371,9 @@ function GlobeScene({
       phase.kind === "intro" ? clamp01((phase.progress - 0.65) / 0.3) : 1;
 
     planeRef.current.style.opacity = opacity;
-    planeRef.current.style.transform = `rotate(${headingRef.current ?? 0}rad) scale(${scale})`;
+    // Read right to left: roll around the nose (rotateY, with perspective so
+    // the lower wing shrinks), then size and heading.
+    planeRef.current.style.transform = `rotate(${motion.heading ?? 0}rad) scale(${scale}) perspective(${PLANE_PERSPECTIVE}px) rotateY(${motion.bank}rad)`;
     shadowRef.current.style.opacity = opacity * 0.5;
     shadowRef.current.style.transform = `translate(${altitude * SHADOW_OFFSET_X}px, ${altitude * SHADOW_OFFSET_Y}px) scale(${scale * 0.9})`;
   });
@@ -371,8 +425,8 @@ function GlobeScene({
   );
 }
 
-// Catches a missing WebGL context or a texture that fails to load; R3F
-// rethrows both outside the Canvas.
+// Catches a WebGL context that fails to start or a texture that fails to
+// load; R3F rethrows both outside the Canvas.
 class GlobeErrorBoundary extends Component {
   state = { hasError: false };
 
@@ -381,13 +435,7 @@ class GlobeErrorBoundary extends Component {
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <p className={STATUS_CLASSES}>
-          Couldn’t draw the globe. The stops still work below.
-        </p>
-      );
-    }
+    if (this.state.hasError) return this.props.fallback;
     return this.props.children;
   }
 }
@@ -395,11 +443,33 @@ class GlobeErrorBoundary extends Component {
 const STATUS_CLASSES =
   "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm text-beige-500";
 
+// Asked once per page load. Creating a context to check costs a little GPU
+// memory, so it's released right away.
+let webGLSupport = null;
+function hasWebGL() {
+  if (webGLSupport !== null) return webGLSupport;
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    webGLSupport = Boolean(context);
+  } catch {
+    webGLSupport = false;
+  }
+  return webGLSupport;
+}
+
+// Phones get at most 1.5 device pixels per CSS pixel: at their native 3×
+// the GPU fills four times the pixels for a difference nobody sees on a
+// moving globe.
+const MAX_DPR = window.matchMedia("(max-width: 47.99rem)").matches ? 1.5 : 2;
+
 // stops: flown stops, in order. currentIndex: the "we're here" stop, or -1.
 export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   // DOM nodes outside the canvas, written by the frame loop inside it.
   const planeRef = useRef(null);
   const shadowRef = useRef(null);
+  const [webGL] = useState(hasWebGL);
 
   // A route needs at least one leg; tripStops.js warns about it in development.
   if (stops.length < 2) {
@@ -410,37 +480,54 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
     );
   }
 
+  const staticMap = (
+    <StaticRouteMap
+      stops={stops}
+      upcomingStops={upcomingStops}
+      currentIndex={currentIndex}
+    />
+  );
+
   return (
-    <div className="absolute inset-0">
-      <GlobeErrorBoundary>
-        <Suspense fallback={<p className={STATUS_CLASSES}>Loading the map</p>}>
-          <Canvas
-            aria-hidden="true"
-            // flat = no tone mapping, so the palette colors render as written.
-            flat
-            dpr={[1, 2]}
-            camera={{
-              fov: CAMERA_FOV,
-              near: 0.1,
-              far: 100,
-              // useFrame sets the real distance on the first frame.
-              position: [0, 0, 8],
-            }}
-            // Purely visual: let wheel and touch fall through to the page scroll.
-            style={{ pointerEvents: "none" }}
+    // On phones the panel takes the top and the photos the bottom: shifting
+    // the whole layer down 7svh puts the plane in the gap between them. The
+    // strip it uncovers up top is the stage's own blue, so it doesn't show.
+    <div className="absolute inset-0 max-md:top-[7svh] max-md:-bottom-[7svh]">
+      {webGL ? (
+        <GlobeErrorBoundary fallback={staticMap}>
+          <Suspense
+            fallback={<p className={STATUS_CLASSES}>Loading the map</p>}
           >
-            <GlobeScene
-              tRef={tRef}
-              stops={stops}
-              upcomingStops={upcomingStops}
-              currentIndex={currentIndex}
-              planeRef={planeRef}
-              shadowRef={shadowRef}
-            />
-          </Canvas>
-          <Plane planeRef={planeRef} shadowRef={shadowRef} />
-        </Suspense>
-      </GlobeErrorBoundary>
+            <Canvas
+              aria-hidden="true"
+              // flat = no tone mapping, so the palette colors render as written.
+              flat
+              dpr={[1, MAX_DPR]}
+              camera={{
+                fov: CAMERA_FOV,
+                near: 0.1,
+                far: 100,
+                // useFrame sets the real distance on the first frame.
+                position: [0, 0, 8],
+              }}
+              // Purely visual: let wheel and touch fall through to the page scroll.
+              style={{ pointerEvents: "none" }}
+            >
+              <GlobeScene
+                tRef={tRef}
+                stops={stops}
+                upcomingStops={upcomingStops}
+                currentIndex={currentIndex}
+                planeRef={planeRef}
+                shadowRef={shadowRef}
+              />
+            </Canvas>
+            <Plane planeRef={planeRef} shadowRef={shadowRef} />
+          </Suspense>
+        </GlobeErrorBoundary>
+      ) : (
+        staticMap
+      )}
     </div>
   );
 }

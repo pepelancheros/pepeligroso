@@ -61,124 +61,155 @@ export function AroundTheWorldView() {
 
   useGSAP(
     () => {
-      // The single source of truth: GSAP tweens state.t, everything else is
-      // derived from it.
-      const state = { t: 0 };
-      let requestedNear = -1;
-
-      const render = () => {
-        tRef.current = state.t;
-        const phase = getPhase(state.t, flownStops.length);
-
-        gsap.set(fillRef.current, { scaleX: state.t / tripLength });
-
-        setReachedCount(
-          flownStops.filter((_, i) => state.t >= getStopStart(i)).length
-        );
-        setActiveStop(phase.kind === "stop" ? phase.stopIndex : -1);
-
-        const near = getNearStop(phase);
-        if (near !== requestedNear) {
-          requestedNear = near;
-          const last = Math.min(lastIndex, near + PHOTO_PRELOAD_STOPS);
-          setPhotosRequested((requested) =>
-            requested.map((flag, i) => flag || (i >= near && i <= last))
-          );
-        }
-      };
-
-      // Timeline time is measured in trip units: duration tripLength, and
-      // positions (the last argument of .to) are values of t.
-      const timeline = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top top",
-          end: "bottom bottom",
-          // true = the playhead follows the scroll directly. Lenis already
-          // smooths the scroll; a numeric scrub would add a second lag.
-          scrub: true,
+      // Builds the timeline once per motion preference. If the setting
+      // changes with the page open, matchMedia reverts everything made in
+      // the callback and runs it again with the other condition.
+      const mm = gsap.matchMedia();
+      mm.add(
+        {
+          reduceMotion: "(prefers-reduced-motion: reduce)",
+          fullMotion: "(prefers-reduced-motion: no-preference)",
         },
-      });
-
-      timeline.to(
-        state,
-        { t: tripLength, duration: tripLength, onUpdate: render },
-        0
+        (context) => buildTimeline(context.conditions.reduceMotion)
       );
-      // Intro title fades out over the first 60% of the intro.
-      timeline.to(
-        introRef.current,
-        { autoAlpha: 0, y: -40, duration: INTRO_LENGTH * 0.6, ease: "power1.in" },
-        0
-      );
-
-      // Each stop's panel and photos, placed on the same timeline as the
-      // plane. Being scrubbed, they play backwards when scrolling up.
-      const select = gsap.utils.selector(sectionRef);
-      flownStops.forEach((_, i) => {
-        const arrive = getStopStart(i);
-        const leave = arrive + STOP_LENGTH;
-        const panel = select(`[data-stop-panel="${i}"]`);
-        const photos = select(`[data-polaroid="${i}"]`);
-
-        // fromTo, not from: the "from" values are applied right away
-        // (immediateRender), so every panel starts hidden.
-        timeline.fromTo(
-          panel,
-          { autoAlpha: 0, y: 32 },
-          { autoAlpha: 1, y: 0, duration: CONTENT_IN, ease: "power2.out" },
-          arrive - CONTENT_IN
-        );
-        if (photos.length > 0) {
-          // Thrown in from below, spinning a bit more than their resting tilt.
-          timeline.fromTo(
-            photos,
-            {
-              autoAlpha: 0,
-              y: 160,
-              rotation: (_, el) => Number(el.dataset.rotation) * 3,
-            },
-            {
-              autoAlpha: 1,
-              y: 0,
-              rotation: (_, el) => Number(el.dataset.rotation),
-              duration: CONTENT_IN,
-              stagger: PHOTO_STAGGER,
-              ease: "back.out(1.4)",
-            },
-            arrive - CONTENT_IN + PHOTO_STAGGER
-          );
-        }
-
-        // The last stop stays: that's where the plane parks.
-        if (i === lastIndex) return;
-        timeline.to(
-          panel,
-          { autoAlpha: 0, y: -24, duration: CONTENT_OUT, ease: "power1.in" },
-          leave
-        );
-        if (photos.length > 0) {
-          timeline.to(
-            photos,
-            {
-              autoAlpha: 0,
-              y: -140,
-              x: 60,
-              duration: CONTENT_OUT,
-              stagger: PHOTO_STAGGER / 2,
-              ease: "power1.in",
-            },
-            leave
-          );
-        }
-      });
-
-      timelineRef.current = timeline;
-      render();
+      return () => mm.revert();
     },
     { scope: sectionRef }
   );
+
+  // Builds the scroll timeline: GSAP tweens state.t, the single source of
+  // truth, and everything else is derived from it.
+  function buildTimeline(reduceMotion) {
+    const state = { t: 0 };
+    let requestedNear = -1;
+
+    const render = () => {
+      tRef.current = state.t;
+      const phase = getPhase(state.t, flownStops.length);
+
+      gsap.set(fillRef.current, { scaleX: state.t / tripLength });
+
+      setReachedCount(
+        flownStops.filter((_, i) => state.t >= getStopStart(i)).length
+      );
+      setActiveStop(phase.kind === "stop" ? phase.stopIndex : -1);
+
+      const near = getNearStop(phase);
+      if (near !== requestedNear) {
+        requestedNear = near;
+        const last = Math.min(lastIndex, near + PHOTO_PRELOAD_STOPS);
+        setPhotosRequested((requested) =>
+          requested.map((flag, i) => flag || (i >= near && i <= last))
+        );
+      }
+    };
+
+    // Timeline time is measured in trip units: duration tripLength, and
+    // positions (the last argument of .to) are values of t.
+    const timeline = gsap.timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: {
+        trigger: sectionRef.current,
+        start: "top top",
+        end: "bottom bottom",
+        // true = the playhead follows the scroll directly. Lenis already
+        // smooths the scroll; a numeric scrub would add a second lag.
+        scrub: true,
+      },
+    });
+
+    timeline.to(
+      state,
+      { t: tripLength, duration: tripLength, onUpdate: render },
+      0
+    );
+    // Reduced motion keeps every fade (content still comes and goes with
+    // the stops) and drops the travel: offsets become 0, the photos skip
+    // the throw and sit at their resting tilt.
+    const move = (distance) => (reduceMotion ? 0 : distance);
+
+    // Intro title fades out over the first 60% of the intro.
+    timeline.to(
+      introRef.current,
+      {
+        autoAlpha: 0,
+        y: move(-40),
+        duration: INTRO_LENGTH * 0.6,
+        ease: "power1.in",
+      },
+      0
+    );
+
+    // Each stop's panel and photos, placed on the same timeline as the
+    // plane. Being scrubbed, they play backwards when scrolling up.
+    const select = gsap.utils.selector(sectionRef);
+    flownStops.forEach((_, i) => {
+      const arrive = getStopStart(i);
+      const leave = arrive + STOP_LENGTH;
+      const panel = select(`[data-stop-panel="${i}"]`);
+      const photos = select(`[data-polaroid="${i}"]`);
+
+      // fromTo, not from: the "from" values are applied right away
+      // (immediateRender), so every panel starts hidden.
+      timeline.fromTo(
+        panel,
+        { autoAlpha: 0, y: move(32) },
+        { autoAlpha: 1, y: 0, duration: CONTENT_IN, ease: "power2.out" },
+        arrive - CONTENT_IN
+      );
+      if (photos.length > 0) {
+        // Thrown in from below, spinning a bit more than their resting tilt.
+        timeline.fromTo(
+          photos,
+          {
+            autoAlpha: 0,
+            y: move(160),
+            rotation: (_, el) =>
+              Number(el.dataset.rotation) * (reduceMotion ? 1 : 3),
+          },
+          {
+            autoAlpha: 1,
+            y: 0,
+            rotation: (_, el) => Number(el.dataset.rotation),
+            duration: CONTENT_IN,
+            stagger: PHOTO_STAGGER,
+            ease: reduceMotion ? "none" : "back.out(1.4)",
+          },
+          arrive - CONTENT_IN + PHOTO_STAGGER
+        );
+      }
+
+      // The last stop stays: that's where the plane parks.
+      if (i === lastIndex) return;
+      timeline.to(
+        panel,
+        {
+          autoAlpha: 0,
+          y: move(-24),
+          duration: CONTENT_OUT,
+          ease: "power1.in",
+        },
+        leave
+      );
+      if (photos.length > 0) {
+        timeline.to(
+          photos,
+          {
+            autoAlpha: 0,
+            y: move(-140),
+            x: move(60),
+            duration: CONTENT_OUT,
+            stagger: PHOTO_STAGGER / 2,
+            ease: "power1.in",
+          },
+          leave
+        );
+      }
+    });
+
+    timelineRef.current = timeline;
+    render();
+  }
 
   const scrollToStop = (stopIndex) => {
     const scrollTrigger = timelineRef.current?.scrollTrigger;
@@ -187,7 +218,8 @@ export function AroundTheWorldView() {
     // Inverse of what ScrollTrigger does: from t back to a scroll position.
     const progress = getStopMidpoint(stopIndex) / tripLength;
     const y =
-      scrollTrigger.start + progress * (scrollTrigger.end - scrollTrigger.start);
+      scrollTrigger.start +
+      progress * (scrollTrigger.end - scrollTrigger.start);
 
     if (lenisRef.current) {
       lenisRef.current.scrollTo(y, { duration: 1.6 });
