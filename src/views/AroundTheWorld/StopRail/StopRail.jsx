@@ -6,13 +6,13 @@ export function StopRail({
   stops,
   tripLength,
   reachedCount,
-  currentStop,
+  activeStop,
   fillRef,
   onSelectStop,
 }) {
   return (
     <nav
-      aria-label="Paradas"
+      aria-label="Stops"
       className="absolute inset-x-[max(5vw,16px)] bottom-4 h-11"
     >
       <div className="absolute inset-x-0 top-[21px] h-0.5 bg-beige-500/30" />
@@ -23,15 +23,15 @@ export function StopRail({
 
       {stops.map((stop, i) => {
         const isReached = i < reachedCount;
-        const isCurrent = i === currentStop;
+        const isActive = i === activeStop;
 
         return (
           <button
-            key={stop.name}
+            key={stop.city}
             type="button"
             onClick={() => onSelectStop(i)}
-            aria-label={`Ir a ${stop.name}`}
-            aria-current={isCurrent ? "step" : undefined}
+            aria-label={`Go to ${stop.city}`}
+            aria-current={isActive ? "step" : undefined}
             // Position comes from the data, so it can't be a Tailwind class.
             style={{ left: `${(getStopMidpoint(i) / tripLength) * 100}%` }}
             className="group absolute top-0 -ml-[22px] size-11 cursor-pointer rounded-full border-0 bg-transparent p-0 outline-offset-[-6px] focus-visible:outline-2 focus-visible:outline-beige-500"
@@ -41,16 +41,16 @@ export function StopRail({
                 isReached
                   ? "border-red-500 bg-red-500"
                   : "border-beige-500/60 bg-blue-500"
-              } ${isCurrent ? "scale-150" : ""}`}
+              } ${isActive ? "scale-150" : ""}`}
             />
             <span
               className={`absolute bottom-full left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-sm bg-blue-500 px-1.5 py-0.5 font-body text-xs text-beige-500 transition-opacity duration-200 md:block ${
-                isCurrent
+                isActive
                   ? "opacity-100"
                   : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
               }`}
             >
-              {stop.name}
+              {stop.city}
             </span>
           </button>
         );

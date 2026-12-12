@@ -1,76 +1,92 @@
-// Stops in flight order. lat/lon in decimal degrees, south and west negative.
-// Photos get a Cloudinary `publicId` later, like Photography.
+// Stops in flight order. Fields and rules: src/views/AroundTheWorld/README.md.
+//   city, country, note   English text.
+//   lat, lon              Decimal degrees, south and west negative.
+//   status                "visited" | "current" | "upcoming", in that order.
+//   arrival               Optional. "YYYY-MM-DD" or "YYYY-MM".
+//   photos                Optional. [{ publicId, caption?, alt? }], up to 4.
+//
+// PLACEHOLDERS: photos from photography/guatemala and made-up dates.
 export const worldTrip = [
   {
-    name: "Bogotá",
+    city: "Bogotá",
     country: "Colombia",
     lat: 4.71,
     lon: -74.07,
-    note: "Punto de partida. Maletas listas y el mapa abierto.",
+    status: "visited",
+    arrival: "2026-09-01",
+    note: "Starting point. Bags packed and the map wide open.",
     photos: [
-      { caption: "Monserrate al amanecer" },
-      { caption: "Último tinto en casa" },
-      { caption: "Despedida en El Dorado" },
+      { publicId: "DSC08587_o7ykxy", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC08646_nchlwt", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC08746_la3fuh", alt: "Placeholder photo from Guatemala" },
     ],
   },
   {
-    name: "Cocoa Beach",
-    country: "Florida, EE. UU.",
+    city: "Cocoa Beach",
+    country: "Florida, USA",
     lat: 28.32,
     lon: -80.61,
-    note: "Playa, cohetes en Cabo Cañaveral y el Atlántico enfrente.",
+    status: "visited",
+    arrival: "2026-09-20",
+    note: "Beach days, rockets over Cape Canaveral and the Atlantic up front.",
     photos: [
-      { caption: "El muelle de Cocoa Beach" },
-      { caption: "Un lanzamiento a lo lejos" },
-      { caption: "Surf al amanecer" },
+      { publicId: "DSC08763_pqmdf2", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC09012_ym8ycf", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC09084_u84a3m", alt: "Placeholder photo from Guatemala" },
     ],
   },
   {
-    name: "Nueva York",
-    country: "EE. UU.",
+    city: "New York",
+    country: "USA",
     lat: 40.71,
     lon: -74.01,
-    note: "Rascacielos, metro y caminar hasta que duelan los pies.",
+    status: "visited",
+    arrival: "2026-10-08",
+    note: "Skyscrapers, the subway and walking until our feet gave out.",
     photos: [
-      { caption: "Puente de Brooklyn" },
-      { caption: "Central Park en otoño" },
-      { caption: "Metro a medianoche" },
+      { publicId: "DSC08791_gkovfl", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC08778_fx9dem", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC08631_quxlnb", alt: "Placeholder photo from Guatemala" },
     ],
   },
   {
-    name: "Valencia",
-    country: "España",
+    city: "Valencia",
+    country: "Spain",
     lat: 39.47,
     lon: -0.38,
-    note: "Paella de verdad y la Ciudad de las Artes.",
+    status: "visited",
+    arrival: "2026-10-30",
+    note: "Real paella and the City of Arts and Sciences.",
     photos: [
-      { caption: "Ciudad de las Artes y las Ciencias" },
-      { caption: "Paella en la Malvarrosa" },
-      { caption: "Jardín del Turia" },
+      { publicId: "DSC09077_dd4fd3", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC08433_wxqzwp", alt: "Placeholder photo from Guatemala" },
+      {
+        publicId:
+          "dji_fly_20230418_063648_75_1681821419463_photo_optimized_pqesj5",
+        alt: "Placeholder photo from Guatemala",
+      },
+      { publicId: "DSC08973_iuw8d8", alt: "Placeholder photo from Guatemala" },
     ],
   },
   {
-    name: "Barcelona",
-    country: "España",
+    city: "Barcelona",
+    country: "Spain",
     lat: 41.39,
     lon: 2.17,
-    note: "Gaudí en cada esquina y el mar al final de la calle.",
+    status: "current",
+    arrival: "2026-11-25",
+    note: "Gaudí on every corner and the sea at the end of the street.",
     photos: [
-      { caption: "Sagrada Familia" },
-      { caption: "Callejones del Gótico" },
-      { caption: "Barceloneta al atardecer" },
+      { publicId: "DSC08900_vkbpx8", alt: "Placeholder photo from Guatemala" },
+      { publicId: "DSC08917_fmusrl", alt: "Placeholder photo from Guatemala" },
     ],
   },
   {
-    name: "Berlín",
-    country: "Alemania",
+    city: "Berlin",
+    country: "Germany",
     lat: 52.52,
     lon: 13.4,
-    note: "Historia, arte urbano y la siguiente parada por definir.",
-    photos: [
-      { caption: "East Side Gallery" },
-      { caption: "Puerta de Brandeburgo" },
-      { caption: "Café en Kreuzberg" },
-    ],
+    status: "upcoming",
+    arrival: "2027-01",
   },
 ];

@@ -22,7 +22,7 @@ import {
   getRoutePosition,
   writeLookahead,
 } from "../flightPath.js";
-import { Route } from "../Route/Route.jsx";
+import { Route, UpcomingRoute } from "../Route/Route.jsx";
 import { Plane } from "../Plane/Plane.jsx";
 
 // Scene colors come from the brand palette in src/assets/tailwind.css.
@@ -154,6 +154,17 @@ const PLANE_SCALE_PER_ALTITUDE = 4.5; // higher = closer to the camera = bigger
 const SHADOW_OFFSET_X = 170; // px per unit of altitude
 const SHADOW_OFFSET_Y = 240;
 
+// A third of the flown route's density, so the dots read as dotted.
+const UPCOMING_PATH_DENSITY = { pointsPerRadian: 45, minPointsPerLeg: 3 };
+// Progress through the last stop over which it fades in.
+const UPCOMING_FADE = [0.15, 0.6];
+const UPCOMING_DOTS_OPACITY = 0.7;
+const UPCOMING_RINGS_OPACITY = 0.8;
+
+// "We're here" pulse. Runs on the clock, not on t, so it pulses while idle.
+const PULSE_PERIOD = 1.8;
+const PULSE_SCALE = 4.5;
+
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // Shortest signed difference between two angles, in (-π, π].
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -183,11 +194,21 @@ function getScreenHeading(leg, s, globe, camera, size) {
   return Math.atan2(dx, -dy);
 }
 
-function GlobeScene({ tRef, stops, planeRef, shadowRef }) {
+function GlobeScene({
+  tRef,
+  stops,
+  upcomingStops,
+  currentIndex,
+  planeRef,
+  shadowRef,
+}) {
   const globeRef = useRef(null);
   const lookaheadRef = useRef(null);
   const flownRef = useRef(null);
   const markersRef = useRef([]);
+  const pulseRef = useRef(null);
+  const upcomingRef = useRef(null);
+  const upcomingMaterialsRef = useRef(null);
   const headingRef = useRef(null);
   const gl = useThree((state) => state.gl);
 
@@ -199,6 +220,20 @@ function GlobeScene({ tRef, stops, planeRef, shadowRef }) {
   const gradientMap = useToonGradient();
 
   const path = useMemo(() => createFlightPath(stops), [stops]);
+  const upcomingPath = useMemo(
+    () =>
+      upcomingStops.length > 0
+        ? createFlightPath(
+            [stops[stops.length - 1], ...upcomingStops],
+            UPCOMING_PATH_DENSITY
+          )
+        : null,
+    [stops, upcomingStops]
+  );
+  const reduceMotion = useMemo(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    []
+  );
   // Scratch array for the per-dot alphas, reused every frame.
   const lookaheadAlphas = useRef(null);
   if (lookaheadAlphas.current?.length !== path.positions.length / 3) {
@@ -213,7 +248,7 @@ function GlobeScene({ tRef, stops, planeRef, shadowRef }) {
   // Runs before every rendered frame (~60 times a second). Reading t from a
   // ref and writing straight to the three objects skips React entirely: no
   // state, no re-render, just numbers on the mesh.
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera, size, clock }, delta) => {
     const route = getRoutePosition(tRef.current, path.legs);
     const { phase, leg, s } = route;
     const { rotation, distance } = getGlobePose(route, size.width / size.height);
@@ -233,8 +268,33 @@ function GlobeScene({ tRef, stops, planeRef, shadowRef }) {
     for (let i = 0; i < alphas.length; i++) colors.setW(i, alphas[i]);
     colors.needsUpdate = true;
     markersRef.current.forEach((marker, i) => {
-      marker.visible = i < visibleStops;
+      // The current stop shows from the start: the trip flies toward it.
+      marker.visible = i < visibleStops || i === currentIndex;
     });
+
+    const pulse = pulseRef.current;
+    if (pulse) {
+      // 0 → 1 every period; under reduced motion it freezes halfway.
+      const k = reduceMotion
+        ? 0.5
+        : (clock.elapsedTime % PULSE_PERIOD) / PULSE_PERIOD;
+      pulse.scale.setScalar(1 + k * (PULSE_SCALE - 1));
+      pulse.material.opacity = 0.9 * (1 - k);
+    }
+
+    // The route ahead appears once the plane is parked at the last stop.
+    const upcomingMaterials = upcomingMaterialsRef.current;
+    if (upcomingRef.current && upcomingMaterials) {
+      const [from, to] = UPCOMING_FADE;
+      const isLastStop =
+        phase.kind === "stop" && phase.stopIndex === stops.length - 1;
+      const fade = isLastStop
+        ? easeInOut(clamp01((phase.progress - from) / (to - from)))
+        : 0;
+      upcomingRef.current.visible = fade > 0;
+      upcomingMaterials.dots.opacity = fade * UPCOMING_DOTS_OPACITY;
+      upcomingMaterials.rings.opacity = fade * UPCOMING_RINGS_OPACITY;
+    }
 
     // three refreshes these matrices inside render(), which runs after this
     // callback. Projecting now needs this frame's values, not last frame's.
@@ -281,10 +341,19 @@ function GlobeScene({ tRef, stops, planeRef, shadowRef }) {
         </mesh>
         <Route
           path={path}
+          currentIndex={currentIndex}
           lookaheadRef={lookaheadRef}
           flownRef={flownRef}
           markersRef={markersRef}
+          pulseRef={pulseRef}
         />
+        {upcomingPath && (
+          <UpcomingRoute
+            path={upcomingPath}
+            groupRef={upcomingRef}
+            materialsRef={upcomingMaterialsRef}
+          />
+        )}
       </group>
 
       {/* Outside the group: a sphere looks the same however it turns. */}
@@ -315,7 +384,7 @@ class GlobeErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <p className={STATUS_CLASSES}>
-          No se pudo dibujar el globo. Las paradas siguen abajo.
+          Couldn’t draw the globe. The stops still work below.
         </p>
       );
     }
@@ -326,15 +395,25 @@ class GlobeErrorBoundary extends Component {
 const STATUS_CLASSES =
   "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm text-beige-500";
 
-export function Globe({ tRef, stops }) {
+// stops: flown stops, in order. currentIndex: the "we're here" stop, or -1.
+export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   // DOM nodes outside the canvas, written by the frame loop inside it.
   const planeRef = useRef(null);
   const shadowRef = useRef(null);
 
+  // A route needs at least one leg; tripStops.js warns about it in development.
+  if (stops.length < 2) {
+    return (
+      <p className={STATUS_CLASSES}>
+        Add at least two stops to draw the route.
+      </p>
+    );
+  }
+
   return (
     <div className="absolute inset-0">
       <GlobeErrorBoundary>
-        <Suspense fallback={<p className={STATUS_CLASSES}>Cargando el mapa</p>}>
+        <Suspense fallback={<p className={STATUS_CLASSES}>Loading the map</p>}>
           <Canvas
             aria-hidden="true"
             // flat = no tone mapping, so the palette colors render as written.
@@ -353,6 +432,8 @@ export function Globe({ tRef, stops }) {
             <GlobeScene
               tRef={tRef}
               stops={stops}
+              upcomingStops={upcomingStops}
+              currentIndex={currentIndex}
               planeRef={planeRef}
               shadowRef={shadowRef}
             />

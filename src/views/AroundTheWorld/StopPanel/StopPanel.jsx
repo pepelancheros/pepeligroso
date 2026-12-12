@@ -1,0 +1,62 @@
+import { formatArrival } from "../tripStops.js";
+
+const LABEL_CLASSES =
+  "m-0 font-mono text-xs uppercase tracking-widest text-beige-500/70";
+
+function UpcomingList({ stops }) {
+  return (
+    <div className="mt-4 border-0 border-t border-dashed border-beige-500/40 pt-3 md:mt-6 md:pt-4">
+      <p className={LABEL_CLASSES}>Coming up</p>
+      <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-body text-sm md:mt-2">
+        {stops.map((stop) => (
+          <li key={stop.city}>
+            {stop.city}, {stop.country}
+            {stop.arrival && (
+              <span className="text-beige-500/60">
+                {" · "}
+                <time dateTime={stop.arrival}>{formatArrival(stop.arrival)}</time>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// One flown stop's text, hidden until the page timeline animates it (by
+// data-stop-panel). The last panel also lists the upcoming stops.
+export function StopPanel({ stop, stopIndex, upcomingStops }) {
+  const isCurrent = stop.status === "current";
+
+  return (
+    <article
+      data-stop-panel={stopIndex}
+      // GSAP animates this element's transform: no Tailwind transform utilities.
+      className="invisible [grid-area:1/1]"
+    >
+      {isCurrent && (
+        <p className="m-0 mb-2 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 md:mb-3">
+          We’re here
+        </p>
+      )}
+      {/* Tusker's caps rise above leading-none, hence the gap. */}
+      <p className={`${LABEL_CLASSES} mb-3 md:mb-4`}>{stop.country}</p>
+      <h2 className="m-0 font-display text-5xl font-normal uppercase leading-none md:text-7xl">
+        {stop.city}
+      </h2>
+      {stop.arrival && (
+        <p className="m-0 mt-1 font-mono text-xs md:mt-2 md:text-sm">
+          Arrived{" "}
+          <time dateTime={stop.arrival}>{formatArrival(stop.arrival)}</time>
+        </p>
+      )}
+      {stop.note && (
+        <p className="m-0 mt-2 line-clamp-3 font-body text-sm leading-relaxed md:mt-4 md:line-clamp-none md:text-base">
+          {stop.note}
+        </p>
+      )}
+      {upcomingStops?.length > 0 && <UpcomingList stops={upcomingStops} />}
+    </article>
+  );
+}

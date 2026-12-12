@@ -31,9 +31,15 @@ export function getArcPoint(leg, s, target) {
 /**
  * Precomputes the route once: the legs between stops and every dot along
  * them, packed in a Float32Array (x, y, z, x, y, z...) ready for a
- * BufferGeometry. Needs at least two stops.
+ * BufferGeometry. Needs at least two stops. Lower density = dotted route.
  */
-export function createFlightPath(stops) {
+export function createFlightPath(
+  stops,
+  {
+    pointsPerRadian = POINTS_PER_RADIAN,
+    minPointsPerLeg = MIN_POINTS_PER_LEG,
+  } = {}
+) {
   const stopVectors = stops.map((stop) => latLonToVector3(stop.lat, stop.lon));
   const legs = [];
   const coordinates = [];
@@ -48,7 +54,7 @@ export function createFlightPath(stops) {
       to,
       angle,
       height: ARC_BASE_HEIGHT + (ARC_EXTRA_HEIGHT * angle) / Math.PI,
-      steps: Math.max(MIN_POINTS_PER_LEG, Math.round(angle * POINTS_PER_RADIAN)),
+      steps: Math.max(minPointsPerLeg, Math.round(angle * pointsPerRadian)),
       // Index of this leg's first dot. Legs share their end dot with the next
       // leg's start, so only the first leg adds its j = 0.
       startIndex: i === 0 ? 0 : pointCount - 1,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import useWindowDimensions from "../../utilities/useWindowDimensions.jsx";
+import { CLOUDINARY_CLOUD_NAME } from "../../utilities/cloudinary.js";
 import "./Photography.scss";
 
 // No per-country list here anymore — every photo gets the same shared tag
@@ -17,8 +18,6 @@ const STARRED_TAG = "starred";
 const COVER_TAG = "cover";
 const HEIGHTS = [500, 380, 480, 340, 490, 400, 460, 320];
 const CAMERAS = ["Sony A7 III", "Fujifilm X100V", "Canon EOS R6", "DJI Mavic 3"];
-
-const CLOUDINARY_CLOUD_NAME = "dsiqjkgaw";
 
 // Builds a Cloudinary delivery URL with a transformation from a resource
 // returned by the tag-list API below.
