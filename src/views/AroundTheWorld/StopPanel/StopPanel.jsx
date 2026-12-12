@@ -1,18 +1,18 @@
 import { formatArrival } from "../tripStops.js";
 
 const LABEL_CLASSES =
-  "m-0 font-mono text-xs uppercase tracking-widest text-beige-500/70";
+  "m-0 font-mono text-xs uppercase tracking-widest text-black-500/70";
 
 function UpcomingList({ stops }) {
   return (
-    <div className="mt-4 border-0 border-t border-dashed border-beige-500/40 pt-3 md:mt-6 md:pt-4">
+    <div className="mt-4 border-0 border-t border-dashed border-black-500/40 pt-3 md:mt-6 md:pt-4">
       <p className={LABEL_CLASSES}>Coming up</p>
       <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-body text-sm md:mt-2">
         {stops.map((stop) => (
           <li key={stop.city}>
             {stop.city}, {stop.country}
             {stop.arrival && (
-              <span className="text-beige-500/60">
+              <span className="text-black-500/60">
                 {" · "}
                 <time dateTime={stop.arrival}>
                   {formatArrival(stop.arrival)}
@@ -42,11 +42,13 @@ export function StopPanel({ stop, stopIndex, upcomingStops }) {
           tallest, and a row less keeps it clear of the plane. */}
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 md:mb-4 md:block">
         {isCurrent && (
-          <p className="m-0 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 md:mb-3">
+          <p className="m-0 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 text-shadow-none md:mb-3">
             We’re here
           </p>
         )}
-        <p className={LABEL_CLASSES}>{stop.country}</p>
+        <p className="m-0 font-mono text-xs font-bold uppercase tracking-widest text-red-500">
+          {stop.country}
+        </p>
       </div>
       <h2 className="m-0 font-display text-5xl font-normal uppercase leading-none md:text-7xl">
         {stop.city}

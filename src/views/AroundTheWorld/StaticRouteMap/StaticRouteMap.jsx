@@ -9,7 +9,7 @@ import {
 // Same palette as the globe (src/assets/tailwind.css).
 const ROUTE_COLOR = "#efe5df"; // beige-500
 const FLOWN_COLOR = "#a41623"; // red-500
-const STAGE_COLOR = "#07004d"; // blue-500, the stage behind the map
+const STAGE_COLOR = "#efe5df"; // beige-500, the stage behind the map
 
 // Points per leg. Great circles are curves on a flat map, so a leg needs
 // several segments to look like the arc the globe draws.
@@ -186,12 +186,12 @@ export function StaticRouteMap({ stops, upcomingStops, currentIndex }) {
             width={360}
             height={180}
             preserveAspectRatio="none"
-            // Darkened over the stage's blue so the beige text on top keeps
-            // 4.5:1 on the light green land too (about 5:1; sea is 7:1+).
+            // Faded into the stage so the dark text on top stays readable
+            // over the sea and the green land.
             opacity={0.8}
           />
           {/* Past MAP_TOP and MAP_BOTTOM the texture is a beige band: it's
-              covered with the stage's blue, which fades out over the map so
+              covered with the stage color, which fades out over the map so
               there's no hard edge. The gradients are in map degrees
               (userSpaceOnUse) and "pad" keeps the color solid beyond y1. */}
           <defs>

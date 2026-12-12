@@ -36,7 +36,7 @@ import { usePrefersReducedMotion } from "../../../utilities/usePrefersReducedMot
 
 // Scene colors come from the brand palette in src/assets/tailwind.css.
 const LIGHT_COLOR = "#ffffff"; // white
-const HALO_COLOR = "#efe5df"; // beige-500
+const HALO_COLOR = "#07004d"; // blue-500, reads as atmosphere on the beige stage
 
 const CAMERA_FOV = 35; // vertical field of view, in degrees
 
@@ -441,7 +441,7 @@ class GlobeErrorBoundary extends Component {
 }
 
 const STATUS_CLASSES =
-  "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm text-beige-500";
+  "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm text-black-500";
 
 // Asked once per page load. Creating a context to check costs a little GPU
 // memory, so it's released right away.
@@ -491,7 +491,7 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   return (
     // On phones the panel takes the top and the photos the bottom: shifting
     // the whole layer down 7svh puts the plane in the gap between them. The
-    // strip it uncovers up top is the stage's own blue, so it doesn't show.
+    // strip it uncovers up top is the stage's own color, so it doesn't show.
     <div className="absolute inset-0 max-md:top-[7svh] max-md:-bottom-[7svh]">
       {webGL ? (
         <GlobeErrorBoundary fallback={staticMap}>

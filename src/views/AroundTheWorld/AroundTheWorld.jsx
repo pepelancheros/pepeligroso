@@ -239,7 +239,7 @@ export function AroundTheWorldView() {
           height: `calc(${tripLength * SCROLL_SVH_PER_UNIT}svh + 100svh)`,
         }}
       >
-        <div className="sticky top-0 h-svh overflow-hidden bg-blue-500 text-beige-500">
+        <div className="sticky top-0 h-svh overflow-hidden bg-beige-500 text-black-500">
           <Globe
             tRef={tRef}
             stops={flownStops}
@@ -250,8 +250,8 @@ export function AroundTheWorldView() {
           <div
             ref={introRef}
             // The title sits over the spinning map: a shadow in the stage color
-            // keeps it legible over the light blue and green.
-            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center text-shadow-lg text-shadow-blue-500"
+            // keeps it legible over the darker sea and land.
+            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center text-shadow-lg text-shadow-beige-500"
           >
             <h1 className="m-0 font-display text-6xl font-normal uppercase md:text-8xl">
               Around the world
@@ -271,7 +271,7 @@ export function AroundTheWorldView() {
           ))}
 
           {/* One shared grid cell: panels stack, the box fits the tallest. */}
-          <div className="pointer-events-none absolute inset-x-4 top-24 grid text-shadow-md text-shadow-blue-500 md:inset-x-auto md:left-[5vw] md:top-1/2 md:w-80 md:-translate-y-1/2">
+          <div className="pointer-events-none absolute inset-x-4 top-24 grid text-shadow-md text-shadow-beige-500 md:inset-x-auto md:left-[5vw] md:top-1/2 md:w-80 md:-translate-y-1/2">
             {flownStops.map((stop, i) => (
               <StopPanel
                 key={stop.city}
