@@ -1,7 +1,4 @@
 import { useRef, useState } from "react";
-// Importing three here (and only here) is what pulls it into this view's
-// chunk. Remove once the Globe component imports it for real.
-import { REVISION } from "three";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -16,6 +13,7 @@ import {
   getTripLength,
 } from "./tripTimeline.js";
 import { StopRail } from "./StopRail/StopRail.jsx";
+import { Globe } from "./Globe/Globe.jsx";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -28,6 +26,8 @@ export function AroundTheWorldView() {
   const introRef = useRef(null);
   const fillRef = useRef(null);
   const timelineRef = useRef(null);
+  // Mirror of state.t for the globe, which reads it once per frame.
+  const tRef = useRef(0);
   // Debug readout, written straight to the DOM on every frame.
   const debugPhaseRef = useRef(null);
   const debugProgressRef = useRef(null);
@@ -47,6 +47,7 @@ export function AroundTheWorldView() {
       const state = { t: 0 };
 
       const render = () => {
+        tRef.current = state.t;
         const phase = getPhase(state.t, worldTrip.length);
         const stop = worldTrip[phase.stopIndex];
 
@@ -115,7 +116,7 @@ export function AroundTheWorldView() {
   };
 
   return (
-    <main data-three-revision={REVISION}>
+    <main>
       <section
         ref={sectionRef}
         aria-label="Recorrido de la vuelta al mundo"
@@ -126,9 +127,13 @@ export function AroundTheWorldView() {
         }}
       >
         <div className="sticky top-0 h-svh overflow-hidden bg-blue-500 text-beige-500">
+          <Globe tRef={tRef} stops={worldTrip} />
+
           <div
             ref={introRef}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center"
+            // The title sits over the spinning map: a shadow in the stage color
+            // keeps it legible over the light blue and green.
+            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center text-shadow-lg text-shadow-blue-500"
           >
             <h1 className="m-0 font-display text-6xl font-normal uppercase md:text-8xl">
               La vuelta al mundo
