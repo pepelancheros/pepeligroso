@@ -1,7 +1,7 @@
 // The tour is measured in trip units (t), split into intro, stop, flight, ..., stop.
-// Flights are longer than stops so the plane has room to travel.
+// A stop lasts just long enough for its polaroids to land (checked in AroundTheWorld.jsx).
 export const INTRO_LENGTH = 1;
-export const STOP_LENGTH = 1;
+export const STOP_LENGTH = 0.4;
 export const FLIGHT_LENGTH = 1.4;
 
 // Page scroll per trip unit.
@@ -19,8 +19,12 @@ export function getStopStart(stopIndex) {
   return INTRO_LENGTH + stopIndex * (STOP_LENGTH + FLIGHT_LENGTH);
 }
 
-export function getStopMidpoint(stopIndex) {
-  return getStopStart(stopIndex) + STOP_LENGTH / 2;
+// At takeoff itself the plane already turns toward the next leg.
+const TAKEOFF_MARGIN = 0.03;
+
+// Where the page rests at a stop: content in place, plane about to take off.
+export function getStopRest(stopIndex) {
+  return getStopStart(stopIndex) + STOP_LENGTH - TAKEOFF_MARGIN;
 }
 
 /**

@@ -12,14 +12,15 @@ import {
   SCROLL_SVH_PER_UNIT,
   STOP_LENGTH,
   getPhase,
-  getStopMidpoint,
+  getStopRest,
   getStopStart,
   getTripLength,
 } from "./tripTimeline.js";
 import { splitTrip } from "./tripStops.js";
+import { createFlightPath } from "./flightPath.js";
 import { Globe } from "./Globe/Globe.jsx";
 import { StopPanel } from "./StopPanel/StopPanel.jsx";
-import { Polaroids } from "./Polaroids/Polaroids.jsx";
+import { MAX_POLAROIDS, Polaroids } from "./Polaroids/Polaroids.jsx";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -33,7 +34,22 @@ const tripLength = getTripLength(flownStops.length);
 const stagePoints = [
   0,
   ...flownStops.map((_, i) =>
-    i === lastIndex ? 1 : getStopMidpoint(i) / tripLength
+    i === lastIndex ? 1 : getStopRest(i) / tripLength
+  ),
+];
+
+// Seconds from each stage to the next (intro to the first stop, then each
+// leg), growing with great-circle distance so ocean crossings don't rush.
+const BASE_STAGE_SECONDS = 1.5;
+const SECONDS_PER_RADIAN = 1.3;
+const MAX_STAGE_SECONDS = 3.2;
+const stageDurations = [
+  BASE_STAGE_SECONDS,
+  ...createFlightPath(flownStops).legs.map(({ angle }) =>
+    Math.min(
+      MAX_STAGE_SECONDS,
+      BASE_STAGE_SECONDS + angle * SECONDS_PER_RADIAN
+    )
   ),
 ];
 
@@ -41,6 +57,16 @@ const stagePoints = [
 const CONTENT_IN = 0.35;
 const CONTENT_OUT = 0.3;
 const PHOTO_STAGGER = 0.08;
+
+// The last polaroid lands MAX_POLAROIDS staggers after arrival.
+if (
+  process.env.NODE_ENV !== "production" &&
+  MAX_POLAROIDS * PHOTO_STAGGER > getStopRest(0) - getStopStart(0)
+) {
+  console.warn(
+    "AroundTheWorld: polaroids land after the page rests at a stop. Raise STOP_LENGTH in tripTimeline.js."
+  );
+}
 
 // Photos load for the stop in view (or being flown to) and this many after it.
 const PHOTO_PRELOAD_STOPS = 1;
@@ -63,7 +89,7 @@ export function AroundTheWorldView() {
     flownStops.map(() => false)
   );
 
-  useAssistedScroll(stagePoints, timelineRef);
+  useAssistedScroll(stagePoints, timelineRef, stageDurations);
 
   useGSAP(
     () => {
@@ -114,7 +140,7 @@ export function AroundTheWorldView() {
         // true = the playhead follows the scroll directly. Lenis already
         // smooths the scroll; a numeric scrub would add a second lag.
         scrub: true,
-        snap: getStageSnap(stagePoints, reduceMotion),
+        snap: getStageSnap(stagePoints, stageDurations, reduceMotion),
       },
     });
 

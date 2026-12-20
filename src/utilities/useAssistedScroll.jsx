@@ -2,8 +2,7 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { useSmoothScroll } from "./useSmoothScroll.jsx";
 
-const STAGE_SECONDS = 1.4;
-const STAGE_EASE = "power2.inOut";
+const STAGE_EASE = "sine.inOut";
 const stageEasing = gsap.parseEase(STAGE_EASE);
 
 // Ignores float noise around a stage, not real scrolls.
@@ -16,32 +15,37 @@ const GESTURE_RAMP = 1.3;
 const GESTURE_RAMP_MARGIN = 2;
 const MIN_GESTURE_DELTA = 2;
 
-// The stage in the scroll direction (1 down, -1 up). With `includeCurrent`,
-// progress already sitting on a stage returns that stage.
-function getStagePoint(stagePoints, progress, direction, includeCurrent) {
+// Index of the stage in the scroll direction (1 down, -1 up), or -1. With
+// `includeCurrent`, progress already sitting on a stage returns that stage.
+function getStageIndex(stagePoints, progress, direction, includeCurrent) {
   const offset = includeCurrent ? -STAGE_EPSILON : STAGE_EPSILON;
   if (direction > 0) {
-    return stagePoints.find((point) => point > progress + offset);
+    return stagePoints.findIndex((point) => point > progress + offset);
   }
-  return stagePoints.filter((point) => point < progress - offset).pop();
+  for (let i = stagePoints.length - 1; i >= 0; i--) {
+    if (stagePoints[i] < progress - offset) return i;
+  }
+  return -1;
 }
 
 // ScrollTrigger `snap` for input Lenis doesn't see (keyboard, scrollbar
 // drag) and for reduced motion, where Lenis is off.
-export function getStageSnap(stagePoints, reduceMotion) {
+export function getStageSnap(stagePoints, stageDurations, reduceMotion) {
   return {
     snapTo: (progress, self) =>
-      getStagePoint(stagePoints, progress, self.direction, true),
+      stagePoints[getStageIndex(stagePoints, progress, self.direction, true)],
     delay: 0.1,
-    duration: reduceMotion ? 0.01 : STAGE_SECONDS,
+    // GSAP scales a { min, max } duration by the distance snapped.
+    duration: reduceMotion
+      ? 0.01
+      : { min: Math.min(...stageDurations), max: Math.max(...stageDurations) },
     ease: STAGE_EASE,
   };
 }
 
-// Smooth scroll where the first wheel/touch movement of a gesture scrolls to
-// the next stage (progress 0..1 of the timeline's ScrollTrigger) in that
-// direction; the rest of the gesture is swallowed.
-export function useAssistedScroll(stagePoints, timelineRef) {
+// Each wheel/touch gesture scrolls to the next stage (ScrollTrigger progress
+// 0..1) in its direction; `stageDurations[i]` is seconds from stage i to i + 1.
+export function useAssistedScroll(stagePoints, timelineRef, stageDurations) {
   const gestureRef = useRef({
     scrollingUntil: 0,
     used: false,
@@ -81,19 +85,21 @@ export function useAssistedScroll(stagePoints, timelineRef) {
       if (now < gesture.scrollingUntil || gesture.used) return false;
       if (delta < MIN_GESTURE_DELTA) return false;
 
-      const target = getStagePoint(
+      const direction = Math.sign(deltaY);
+      const target = getStageIndex(
         stagePoints,
         scrollTrigger.progress,
-        Math.sign(deltaY)
+        direction
       );
-      if (target === undefined) return false;
+      if (target === -1) return false;
 
+      const duration = stageDurations[direction > 0 ? target - 1 : target];
       gesture.used = true;
-      gesture.scrollingUntil = now + STAGE_SECONDS * 1000;
+      gesture.scrollingUntil = now + duration * 1000;
       lenis.scrollTo(
         scrollTrigger.start +
-          target * (scrollTrigger.end - scrollTrigger.start),
-        { duration: STAGE_SECONDS, easing: stageEasing }
+          stagePoints[target] * (scrollTrigger.end - scrollTrigger.start),
+        { duration, easing: stageEasing }
       );
       return false;
     },
