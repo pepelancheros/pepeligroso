@@ -3,12 +3,16 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { worldTrip } from "../../data/worldTrip.js";
-import { useSmoothScroll } from "../../utilities/useSmoothScroll.jsx";
+import {
+  getStageSnap,
+  useAssistedScroll,
+} from "../../utilities/useAssistedScroll.jsx";
 import {
   INTRO_LENGTH,
   SCROLL_SVH_PER_UNIT,
   STOP_LENGTH,
   getPhase,
+  getStopMidpoint,
   getStopStart,
   getTripLength,
 } from "./tripTimeline.js";
@@ -24,6 +28,14 @@ const { flownStops, upcomingStops } = splitTrip(worldTrip);
 const currentIndex = flownStops.findIndex((stop) => stop.status === "current");
 const lastIndex = flownStops.length - 1;
 const tripLength = getTripLength(flownStops.length);
+
+// Scroll progress (0..1) where the page can rest: the intro and every stop.
+const stagePoints = [
+  0,
+  ...flownStops.map((_, i) =>
+    i === lastIndex ? 1 : getStopMidpoint(i) / tripLength
+  ),
+];
 
 // In trip units: content lands with the plane and leaves on takeoff.
 const CONTENT_IN = 0.35;
@@ -41,6 +53,7 @@ function getNearStop(phase) {
 export function AroundTheWorldView() {
   const sectionRef = useRef(null);
   const introRef = useRef(null);
+  const timelineRef = useRef(null);
   // Mirror of state.t for the globe, which reads it once per frame.
   const tRef = useRef(0);
 
@@ -50,7 +63,7 @@ export function AroundTheWorldView() {
     flownStops.map(() => false)
   );
 
-  useSmoothScroll();
+  useAssistedScroll(stagePoints, timelineRef);
 
   useGSAP(
     () => {
@@ -101,6 +114,7 @@ export function AroundTheWorldView() {
         // true = the playhead follows the scroll directly. Lenis already
         // smooths the scroll; a numeric scrub would add a second lag.
         scrub: true,
+        snap: getStageSnap(stagePoints, reduceMotion),
       },
     });
 
@@ -193,6 +207,7 @@ export function AroundTheWorldView() {
       }
     });
 
+    timelineRef.current = timeline;
     render();
   }
 

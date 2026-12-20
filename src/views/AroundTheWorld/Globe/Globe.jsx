@@ -41,7 +41,7 @@ const HALO_COLOR = "#07004d"; // blue-500, reads as atmosphere on the beige stag
 const CAMERA_FOV = 35; // vertical field of view, in degrees
 
 // How much of the stage's shorter side the globe's diameter fills.
-const GLOBE_FILL = 0.72; // at a stop: big, but clear of the stop rail
+const GLOBE_FILL = 0.72; // at a stop
 const GLOBE_FILL_INTRO = 0.42; // at t = 0, small under the title
 
 // Camera distance (in globe radii) at which the globe fills `fill` of the

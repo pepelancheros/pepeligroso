@@ -9,14 +9,16 @@ gsap.registerPlugin(ScrollTrigger);
 
 // Lenis smooth scroll while mounted, on GSAP's ticker so it and ScrollTrigger share a frame.
 // Off under prefers-reduced-motion: the returned ref stays null.
-export function useSmoothScroll() {
+// `options` go to the Lenis constructor and are read only when it's created.
+export function useSmoothScroll(options) {
   const lenisRef = useRef(null);
+  const optionsRef = useRef(options);
   const reduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     if (reduceMotion) return;
 
-    const lenis = new Lenis();
+    const lenis = new Lenis(optionsRef.current);
     lenisRef.current = lenis;
 
     // Every time Lenis moves the page, ScrollTrigger re-reads the position.
