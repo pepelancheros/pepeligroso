@@ -18,7 +18,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
-import worldMapUrl from "../../../assets/images/around-the-world/world-map-temp.webp";
+import worldMapUrl from "../../../assets/images/around-the-world/earth.webp";
 import { slerpUnitVectors, vector3ToLatLon } from "../../../utilities/geo.js";
 import {
   createFlightPath,
@@ -380,11 +380,15 @@ function GlobeScene({
 
   return (
     <>
-      <ambientLight color={LIGHT_COLOR} intensity={1.7} />
+      {/* Matches the prototype (three r128, no color management: ambient
+          0.55 + directional 0.75). Here light is linear and divided by π, and
+          the result is sRGB-encoded, so those values don't carry over ×π.
+          This is the best fit measured side by side with earth.webp (mean
+          error ~2/255). No ambient light: any extra brightens the dark bands. */}
       {/* Upper left and in front, fixed: the stop facing the camera is always lit. */}
       <directionalLight
         color={LIGHT_COLOR}
-        intensity={2.4}
+        intensity={5.55}
         position={[-3, 2.5, 4]}
       />
 

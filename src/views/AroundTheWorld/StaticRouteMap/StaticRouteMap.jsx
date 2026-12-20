@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import worldMapUrl from "../../../assets/images/around-the-world/world-map-temp.webp";
+import worldMapUrl from "../../../assets/images/around-the-world/earth.webp";
 import {
   latLonToVector3,
   slerpUnitVectors,
@@ -25,10 +25,11 @@ const SAFE_AREA = {
 };
 const MARKER_RADIUS = 6; // px
 // The texture only has land and sea between these latitudes (y = -lat);
-// past them it's a flat beige band. The view stays inside them when it can,
-// and they fade into the stage over EDGE_FADE degrees.
-const MAP_TOP = -82; // 82°N
-const MAP_BOTTOM = 66; // 66°S
+// past them it's a solid ice band (render.py in scripts/earth-texture/).
+// The view stays inside them when it can, and they fade into the stage over
+// EDGE_FADE degrees.
+const MAP_TOP = -77; // 77°N
+const MAP_BOTTOM = 60; // 60°S
 const EDGE_FADE = 10;
 
 // Equirectangular projection: x is the longitude and y the latitude
@@ -190,7 +191,7 @@ export function StaticRouteMap({ stops, upcomingStops, currentIndex }) {
             // over the sea and the green land.
             opacity={0.8}
           />
-          {/* Past MAP_TOP and MAP_BOTTOM the texture is a beige band: it's
+          {/* Past MAP_TOP and MAP_BOTTOM the texture is an ice band: it's
               covered with the stage color, which fades out over the map so
               there's no hard edge. The gradients are in map degrees
               (userSpaceOnUse) and "pad" keeps the color solid beyond y1. */}
