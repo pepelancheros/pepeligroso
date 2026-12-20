@@ -9,12 +9,10 @@ import {
   SCROLL_SVH_PER_UNIT,
   STOP_LENGTH,
   getPhase,
-  getStopMidpoint,
   getStopStart,
   getTripLength,
 } from "./tripTimeline.js";
 import { splitTrip } from "./tripStops.js";
-import { StopRail } from "./StopRail/StopRail.jsx";
 import { Globe } from "./Globe/Globe.jsx";
 import { StopPanel } from "./StopPanel/StopPanel.jsx";
 import { Polaroids } from "./Polaroids/Polaroids.jsx";
@@ -43,21 +41,16 @@ function getNearStop(phase) {
 export function AroundTheWorldView() {
   const sectionRef = useRef(null);
   const introRef = useRef(null);
-  const fillRef = useRef(null);
-  const timelineRef = useRef(null);
   // Mirror of state.t for the globe, which reads it once per frame.
   const tRef = useRef(0);
 
-  // Change only at stop boundaries; setting the same value every frame is a no-op.
-  const [reachedCount, setReachedCount] = useState(0);
-  const [activeStop, setActiveStop] = useState(-1);
   // One flag per stop: true once its photos may download. Flags never go
   // back to false, so scrolling back up doesn't download anything twice.
   const [photosRequested, setPhotosRequested] = useState(() =>
     flownStops.map(() => false)
   );
 
-  const lenisRef = useSmoothScroll();
+  useSmoothScroll();
 
   useGSAP(
     () => {
@@ -86,13 +79,6 @@ export function AroundTheWorldView() {
     const render = () => {
       tRef.current = state.t;
       const phase = getPhase(state.t, flownStops.length);
-
-      gsap.set(fillRef.current, { scaleX: state.t / tripLength });
-
-      setReachedCount(
-        flownStops.filter((_, i) => state.t >= getStopStart(i)).length
-      );
-      setActiveStop(phase.kind === "stop" ? phase.stopIndex : -1);
 
       const near = getNearStop(phase);
       if (near !== requestedNear) {
@@ -207,26 +193,8 @@ export function AroundTheWorldView() {
       }
     });
 
-    timelineRef.current = timeline;
     render();
   }
-
-  const scrollToStop = (stopIndex) => {
-    const scrollTrigger = timelineRef.current?.scrollTrigger;
-    if (!scrollTrigger) return;
-
-    // Inverse of what ScrollTrigger does: from t back to a scroll position.
-    const progress = getStopMidpoint(stopIndex) / tripLength;
-    const y =
-      scrollTrigger.start +
-      progress * (scrollTrigger.end - scrollTrigger.start);
-
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(y, { duration: 1.6 });
-    } else {
-      window.scrollTo({ top: y });
-    }
-  };
 
   return (
     <main>
@@ -249,9 +217,7 @@ export function AroundTheWorldView() {
 
           <div
             ref={introRef}
-            // The title sits over the spinning map: a shadow in the stage color
-            // keeps it legible over the darker sea and land.
-            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center text-shadow-lg text-shadow-beige-500"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center"
           >
             <h1 className="m-0 font-display text-6xl font-normal uppercase md:text-8xl">
               Around the world
@@ -281,15 +247,6 @@ export function AroundTheWorldView() {
               />
             ))}
           </div>
-
-          <StopRail
-            stops={flownStops}
-            tripLength={tripLength}
-            reachedCount={reachedCount}
-            activeStop={activeStop}
-            fillRef={fillRef}
-            onSelectStop={scrollToStop}
-          />
         </div>
       </section>
     </main>
