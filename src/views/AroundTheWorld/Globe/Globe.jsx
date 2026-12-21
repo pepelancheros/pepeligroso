@@ -31,18 +31,27 @@ import {
 } from "../flightPath.js";
 import { Route, UpcomingRoute } from "../Route/Route.jsx";
 import { Plane } from "../Plane/Plane.jsx";
+import { DeskBooks, DeskStand, updateDesk } from "../DeskStand/DeskStand.jsx";
+import {
+  AXIAL_TILT,
+  IDLE_SPIN_SPEED,
+  INTRO_CONTENT_START,
+  getDeskCamera,
+  getDeskTransition,
+} from "../DeskStand/deskIntro.js";
 import { StaticRouteMap } from "../StaticRouteMap/StaticRouteMap.jsx";
 import { usePrefersReducedMotion } from "../../../utilities/usePrefersReducedMotion.jsx";
 
 // Scene colors come from the brand palette in src/assets/tailwind.css.
 const LIGHT_COLOR = "#ffffff"; // white
 const HALO_COLOR = "#07004d"; // blue-500, reads as atmosphere on the beige stage
+const HALO_OPACITY = 0.35;
+const HALO_OPACITY_DESK = 0.05;
 
 const CAMERA_FOV = 35; // vertical field of view, in degrees
 
-// How much of the stage's shorter side the globe's diameter fills.
-const GLOBE_FILL = 0.72; // at a stop
-const GLOBE_FILL_INTRO = 0.42; // at t = 0, small under the title
+// How much of the stage's shorter side the globe's diameter fills at a stop.
+const GLOBE_FILL = 0.72;
 
 // Camera distance (in globe radii) at which the globe fills `fill` of the
 // stage. fov is vertical, so on a portrait screen the width is the limit:
@@ -72,35 +81,40 @@ function getFacingRotation(lat, lon) {
 
 const facing = new Vector3();
 
-// Everything the globe does is a pure function of t: scrolling back plays
-// it in reverse for free. The point under the plane always faces the camera,
-// so the plane can stay put in the middle of the screen.
-function getGlobePose({ phase, leg, s }, aspect, reduceMotion) {
+// Pose of the desk scene once the intro is over: stand gone, axis upright.
+const NO_DESK = getDeskTransition(1);
+
+// A pure function of t (plus the intro's idle spin), so scrolling back plays
+// it in reverse. The point under the plane always faces the camera.
+function getGlobePose({ phase, leg, s }, size, reduceMotion, idleSpin) {
+  const aspect = size.width / size.height;
   slerpUnitVectors(leg.from, leg.to, s, facing);
 
   const { lat, lon } = vector3ToLatLon(facing);
   const rotation = getFacingRotation(lat, lon);
-  let distance = getFitDistance(GLOBE_FILL, aspect);
+  const camera = { x: 0, y: 0, distance: getFitDistance(GLOBE_FILL, aspect) };
 
   if (phase.kind === "flight" && !reduceMotion) {
     // sin(π·progress): 0 at takeoff and landing, 1 at mid-flight.
-    distance *=
+    camera.distance *=
       1 + FLIGHT_ZOOM_OUT * leg.angle * Math.sin(Math.PI * phase.progress);
   }
 
-  // Reduced motion: the globe starts already facing the first stop.
-  if (phase.kind === "intro" && !reduceMotion) {
-    const e = easeInOut(phase.progress);
-    rotation.y -= (1 - e) * INTRO_SPIN;
-    rotation.x *= e;
-    distance = MathUtils.lerp(
-      getFitDistance(GLOBE_FILL_INTRO, aspect),
-      distance,
-      e
-    );
-  }
+  if (phase.kind !== "intro") return { rotation, camera, desk: NO_DESK };
 
-  return { rotation, distance };
+  // Camera, spin and latitude tilt all blend with the same progress, so the
+  // first stop arrives in front of the camera just as the move ends.
+  const desk = getDeskTransition(phase.progress);
+  const e = desk.approach;
+  const start = getDeskCamera(aspect, size.height);
+  camera.distance = MathUtils.lerp(start.distance, camera.distance, e);
+  camera.x = start.x * (1 - e);
+  camera.y = start.y * (1 - e);
+  rotation.x *= e;
+  // Reduced motion: no spin, the globe already shows the first stop's side.
+  if (!reduceMotion) rotation.y -= (1 - e) * (INTRO_SPIN + idleSpin);
+
+  return { rotation, camera, desk };
 }
 
 // Three brightness steps for MeshToonMaterial: each pixel's light amount
@@ -233,8 +247,15 @@ function GlobeScene({
   currentIndex,
   planeRef,
   shadowRef,
+  booksRef,
 }) {
+  const tiltRef = useRef(null);
   const globeRef = useRef(null);
+  const deskRef = useRef(null);
+  const standTiltRef = useRef(null);
+  const deskMaterialsRef = useRef(null);
+  // Radians the globe has turned on its own while resting at the intro.
+  const idleSpinRef = useRef(0);
   const lookaheadRef = useRef(null);
   const flownRef = useRef(null);
   const markersRef = useRef([]);
@@ -273,7 +294,7 @@ function GlobeScene({
   const haloUniforms = useMemo(
     () => ({
       color: { value: new Color(HALO_COLOR) },
-      opacity: { value: 0.35 },
+      opacity: { value: HALO_OPACITY },
     }),
     []
   );
@@ -284,16 +305,54 @@ function GlobeScene({
   useFrame(({ camera, size, clock }, delta) => {
     const route = getRoutePosition(tRef.current, path.legs);
     const { phase, leg, s } = route;
-    const { rotation, distance } = getGlobePose(
+    const isIntro = phase.kind === "intro";
+    if (isIntro && !reduceMotion) {
+      idleSpinRef.current += IDLE_SPIN_SPEED * delta;
+    }
+    const { rotation, camera: cameraPose, desk } = getGlobePose(
       route,
-      size.width / size.height,
-      reduceMotion
+      size,
+      reduceMotion,
+      idleSpinRef.current
     );
+    // At the very top the idle spin applies in full, so dropping whole turns
+    // doesn't show. Otherwise a long wait would make the intro unwind them all.
+    if (desk.approach === 0) idleSpinRef.current %= Math.PI * 2;
     const motion = motionRef.current;
     const globe = globeRef.current;
 
+    // Tilt group (parent) leans the axis; the globe turns inside it, so it
+    // still spins around its own, tilted, poles.
+    const tilt = AXIAL_TILT * (1 - desk.straighten);
+    tiltRef.current.rotation.z = tilt;
     globe.rotation.set(rotation.x, rotation.y, 0);
-    camera.position.set(0, 0, distance);
+    // Moving the camera without turning it keeps it looking straight down
+    // -Z: the scene shifts on screen instead of tilting in perspective.
+    camera.position.set(cameraPose.x, cameraPose.y, cameraPose.distance);
+    // render() refreshes these matrices after this callback, but projecting
+    // (the books, the plane's heading) needs this frame's values.
+    camera.updateMatrixWorld();
+    tiltRef.current.updateMatrixWorld();
+
+    // On the beige desk the halo reads as a gray shadow: subtle there, full
+    // strength once the camera has flown in.
+    haloUniforms.opacity.value = MathUtils.lerp(
+      HALO_OPACITY_DESK,
+      HALO_OPACITY,
+      desk.approach
+    );
+    updateDesk(
+      {
+        desk: deskRef.current,
+        standTilt: standTiltRef.current,
+        materials: deskMaterialsRef.current,
+        books: booksRef.current,
+      },
+      { drop: desk.drop, tilt },
+      reduceMotion,
+      camera,
+      size
+    );
 
     // Reveal the flown route: the GPU draws only the first N red dots.
     flownRef.current.geometry.setDrawRange(0, getFlownPointCount(leg, s));
@@ -334,11 +393,6 @@ function GlobeScene({
       upcomingMaterials.rings.opacity = fade * UPCOMING_RINGS_OPACITY;
     }
 
-    // three refreshes these matrices inside render(), which runs after this
-    // callback. Projecting now needs this frame's values, not last frame's.
-    globe.updateMatrixWorld();
-    camera.updateMatrixWorld();
-
     const nose = getHeadingSource(route, path.legs);
     const target = getScreenHeading(nose.leg, nose.s, globe, camera, size);
     let bankTarget = 0;
@@ -365,10 +419,13 @@ function GlobeScene({
 
     const altitude = getArcAltitude(leg, s);
     const scale = PLANE_BASE_SCALE + altitude * PLANE_SCALE_PER_ALTITUDE;
-    // Fades in over the last third of the intro, as the first stop settles
-    // under it: earlier, it would hover over a random patch of ocean.
-    const opacity =
-      phase.kind === "intro" ? clamp01((phase.progress - 0.65) / 0.3) : 1;
+    // Fades in at the end of the intro, as the first stop settles under it:
+    // earlier, it would hover over a random patch of ocean.
+    const opacity = isIntro
+      ? clamp01(
+          (phase.progress - INTRO_CONTENT_START) / (1 - INTRO_CONTENT_START)
+        )
+      : 1;
 
     planeRef.current.style.opacity = opacity;
     // Read right to left: roll around the nose (rotateY, with perspective so
@@ -392,27 +449,36 @@ function GlobeScene({
         position={[-3, 2.5, 4]}
       />
 
-      <group ref={globeRef}>
-        <mesh>
-          <sphereGeometry args={[1, 96, 64]} />
-          <meshToonMaterial map={map} gradientMap={gradientMap} />
-        </mesh>
-        <Route
-          path={path}
-          currentIndex={currentIndex}
-          lookaheadRef={lookaheadRef}
-          flownRef={flownRef}
-          markersRef={markersRef}
-          pulseRef={pulseRef}
-        />
-        {upcomingPath && (
-          <UpcomingRoute
-            path={upcomingPath}
-            groupRef={upcomingRef}
-            materialsRef={upcomingMaterialsRef}
+      <group ref={tiltRef}>
+        <group ref={globeRef}>
+          <mesh>
+            <sphereGeometry args={[1, 96, 64]} />
+            <meshToonMaterial map={map} gradientMap={gradientMap} />
+          </mesh>
+          <Route
+            path={path}
+            currentIndex={currentIndex}
+            lookaheadRef={lookaheadRef}
+            flownRef={flownRef}
+            markersRef={markersRef}
+            pulseRef={pulseRef}
           />
-        )}
+          {upcomingPath && (
+            <UpcomingRoute
+              path={upcomingPath}
+              groupRef={upcomingRef}
+              materialsRef={upcomingMaterialsRef}
+            />
+          )}
+        </group>
       </group>
+
+      <DeskStand
+        deskRef={deskRef}
+        standTiltRef={standTiltRef}
+        materialsRef={deskMaterialsRef}
+        gradientMap={gradientMap}
+      />
 
       {/* Outside the group: a sphere looks the same however it turns. */}
       <mesh>
@@ -473,6 +539,7 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   // DOM nodes outside the canvas, written by the frame loop inside it.
   const planeRef = useRef(null);
   const shadowRef = useRef(null);
+  const booksRef = useRef(null);
   const [webGL] = useState(hasWebGL);
 
   // A route needs at least one leg; tripStops.js warns about it in development.
@@ -502,6 +569,9 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
           <Suspense
             fallback={<p className={STATUS_CLASSES}>Loading the map</p>}
           >
+            {/* Before the canvas in the DOM, so it paints underneath and
+                the 3D base sits on top of the books. */}
+            <DeskBooks booksRef={booksRef} />
             <Canvas
               aria-hidden="true"
               // flat = no tone mapping, so the palette colors render as written.
@@ -524,6 +594,7 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
                 currentIndex={currentIndex}
                 planeRef={planeRef}
                 shadowRef={shadowRef}
+                booksRef={booksRef}
               />
             </Canvas>
             <Plane planeRef={planeRef} shadowRef={shadowRef} />

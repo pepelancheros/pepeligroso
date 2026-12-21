@@ -1,6 +1,7 @@
 // The tour is measured in trip units (t), split into intro, stop, flight, ..., stop.
 // A stop lasts just long enough for its polaroids to land (checked in AroundTheWorld.jsx).
-export const INTRO_LENGTH = 1;
+// The intro is long: it carries the desk-globe transition (DeskStand/deskIntro.js).
+export const INTRO_LENGTH = 2;
 export const STOP_LENGTH = 0.4;
 export const FLIGHT_LENGTH = 1.4;
 

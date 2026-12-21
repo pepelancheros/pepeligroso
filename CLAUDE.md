@@ -51,6 +51,13 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 - **Se regenera con `scripts/earth-texture/`** (`render.py` + `to_webp.py`; colores, contorno y desiertos en su README). Después hay que copiar el `earth.webp` resultante a la ruta de arriba. Si cambian las latitudes donde empieza el hielo, actualizar `MAP_TOP`/`MAP_BOTTOM` en `StaticRouteMap.jsx`.
 - Luces: el prototipo (r128, sin gestión de color) usa ambiental 0.55 + direccional 0.75. En three 0.173 equivale a **sin luz ambiental y direccional 5.55**, medido lado a lado. No es ×π, porque ahora la luz se calcula en lineal y luego se codifica en sRGB.
 
+### Intro: globo de escritorio
+
+- Especificación en `docs/prototypes/desk-intro/SPEC.md` (secciones 1 y 2). Código en `src/views/AroundTheWorld/DeskStand/`: `DeskStand.jsx` (soporte 3D, libros y `placeBooks`) y `deskIntro.js` (fórmulas de la transición y cámara inicial).
+- Los libros son `books.svg` en un `<img>` detrás del canvas, alineados cada frame con la base 3D. Si se redibuja el SVG, actualizar `BOOKS_SVG` (punto de apoyo y escala).
+- Desviación del SPEC: la cámara inicial en celular es `(0, 0, 11.5)`, no `(0, −2.1, 11.5)`; con −2.1 el globo queda encima del título. Y en pantallas horizontales de menos de 500 px de alto (celular de lado) hay una tercera cámara, `SHORT_START`, para que el arco no quede bajo el navbar ni toque el título.
+- El giro en reposo no se frena solo: sigue girando mientras estés en la intro. Es una excepción consciente a R-39 (sin control de pausa); `prefers-reduced-motion` sí lo detiene.
+
 ### Contenido de las paradas
 
 - Datos en `src/data/worldTrip.js`. Cada parada tiene `status`: `visited`, `current` o `upcoming`. El scroll y el avión solo recorren las que no son `upcoming` (`splitTrip` en `tripStops.js`); las `upcoming` solo se dibujan como ruta punteada al final.

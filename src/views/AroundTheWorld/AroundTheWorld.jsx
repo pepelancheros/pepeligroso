@@ -17,6 +17,10 @@ import {
   getTripLength,
 } from "./tripTimeline.js";
 import { splitTrip } from "./tripStops.js";
+import {
+  INTRO_CONTENT_START,
+  INTRO_TITLE_END,
+} from "./DeskStand/deskIntro.js";
 import { createFlightPath } from "./flightPath.js";
 import { Globe } from "./Globe/Globe.jsx";
 import { StopPanel } from "./StopPanel/StopPanel.jsx";
@@ -40,11 +44,12 @@ const stagePoints = [
 
 // Seconds from each stage to the next (intro to the first stop, then each
 // leg), growing with great-circle distance so ocean crossings don't rush.
+const INTRO_STAGE_SECONDS = 2.4; // longer: the desk transition
 const BASE_STAGE_SECONDS = 1.5;
 const SECONDS_PER_RADIAN = 1.3;
 const MAX_STAGE_SECONDS = 3.2;
 const stageDurations = [
-  BASE_STAGE_SECONDS,
+  INTRO_STAGE_SECONDS,
   ...createFlightPath(flownStops).legs.map(({ angle }) =>
     Math.min(
       MAX_STAGE_SECONDS,
@@ -154,17 +159,13 @@ export function AroundTheWorldView() {
     // the throw and sit at their resting tilt.
     const move = (distance) => (reduceMotion ? 0 : distance);
 
-    // Intro title fades out over the first 60% of the intro.
+    // Intro title: fades out early while it rises 40px over the whole intro.
     timeline.to(
       introRef.current,
-      {
-        autoAlpha: 0,
-        y: move(-40),
-        duration: INTRO_LENGTH * 0.6,
-        ease: "power1.in",
-      },
+      { autoAlpha: 0, duration: INTRO_LENGTH * INTRO_TITLE_END },
       0
     );
+    timeline.to(introRef.current, { y: move(-40), duration: INTRO_LENGTH }, 0);
 
     // Each stop's panel and photos, placed on the same timeline as the
     // plane. Being scrubbed, they play backwards when scrolling up.
@@ -175,13 +176,18 @@ export function AroundTheWorldView() {
       const panel = select(`[data-stop-panel="${i}"]`);
       const photos = select(`[data-polaroid="${i}"]`);
 
+      // The first panel comes in with the plane, at the end of the intro.
+      const panelIn =
+        i === 0
+          ? INTRO_LENGTH * INTRO_CONTENT_START
+          : arrive - CONTENT_IN;
       // fromTo, not from: the "from" values are applied right away
       // (immediateRender), so every panel starts hidden.
       timeline.fromTo(
         panel,
         { autoAlpha: 0, y: move(32) },
-        { autoAlpha: 1, y: 0, duration: CONTENT_IN, ease: "power2.out" },
-        arrive - CONTENT_IN
+        { autoAlpha: 1, y: 0, duration: arrive - panelIn, ease: "power2.out" },
+        panelIn
       );
       if (photos.length > 0) {
         // Thrown in from below, spinning a bit more than their resting tilt.
@@ -256,9 +262,11 @@ export function AroundTheWorldView() {
             currentIndex={currentIndex}
           />
 
+          {/* Top left: the desk globe sits to its right on wide screens
+              and below it on tall ones (camera start in deskIntro.js). */}
           <div
             ref={introRef}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center"
+            className="pointer-events-none absolute left-[max(5vw,16px)] top-[calc(4rem+clamp(16px,6vh,70px))] flex max-w-[min(36rem,90vw)] flex-col gap-6"
           >
             <h1 className="m-0 font-display text-6xl font-normal uppercase md:text-8xl">
               Around the world

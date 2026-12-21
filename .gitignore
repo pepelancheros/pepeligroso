@@ -2,6 +2,7 @@ node_modules
 dist
 .DS_Store
 .claude
+.codegraph
 .vscode
 # Masters de video (pesados); en dist solo va el .mp4 optimizado
 public/assets/videos/*.mov

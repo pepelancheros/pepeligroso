@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La vuelta al mundo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: viaje personal, cálido y juguetón, con acabado de página de agencia.
+   IDEA: un globo de puntos que gira bajo un avioncito; el scroll es el tiempo del viaje.
+   PICTURE: globo 3D a pantalla completa, ruta roja que se dibuja, polaroids que caen en cada parada.
+   COLOUR and TYPE: paleta pepeligroso (beige, carbón, rojo ladrillo, gris); Anton como sustituto de Tusker + Montserrat.
+   LAYOUT: escenario sticky de 100vh; texto abajo a la izquierda, fotos a la derecha, riel de paradas abajo. */
+:root{color-scheme:light dark;--bg:light-dark(#efe5df,#1b2123);--ink:light-dark(#384347,#efe5df);--muted:light-dark(#5d686c,#b5ada7);--red:light-dark(#a41623,#e0464f);--line:light-dark(rgba(56,67,71,.25),rgba(239,229,223,.22));--glow:light-dark(#f8f2ed,#273134)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;line-height:1.02;margin:0;text-wrap:balance}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#tour{position:relative;height:300vh}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(circle at 50% 50%,var(--glow) 0,var(--bg) 62%)}
+#globe{position:absolute;inset:0;width:100%;height:100%;display:block}
+.intro{position:absolute;left:max(5vw,16px);top:clamp(24px,8vh,90px);max-width:min(620px,90vw);pointer-events:none}
+.intro h1{font-size:clamp(56px,10vw,128px);letter-spacing:.005em}
+.intro h1 span{color:var(--red)}
+.intro p{margin:14px 0 0;font-size:17px;max-width:34ch;color:var(--muted)}
+.intro .hint{margin-top:22px;font-weight:600;color:var(--ink);display:flex;gap:10px;align-items:center}
+.intro .hint i{display:inline-block;width:2px;height:28px;background:var(--red);animation:drop 1.6s ease-in-out infinite;transform-origin:top}
+@keyframes drop{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(0);transform-origin:bottom}}
+.sample{font-size:13px;color:var(--muted);margin-top:10px}
+.plane,.shadow{position:absolute;left:50%;top:50%;width:112px;height:112px;pointer-events:none;will-change:transform}
+.plane svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 0 rgba(0,0,0,.08))}
+.shadow{background:radial-gradient(closest-side,rgba(20,24,26,.38),transparent);width:80px;height:80px;border-radius:50%}
+.panel{position:absolute;left:max(5vw,16px);bottom:calc(84px + 2vh);width:min(440px,88vw);pointer-events:none}
+.panel .kick{font-size:14px;font-weight:600;color:var(--red)}
+.panel h2{font-size:clamp(48px,7vw,92px);margin-top:4px}
+.panel .meta{font-size:15px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.panel .note{margin:10px 0 0;font-size:16px;max-width:36ch}
+.panel.swap>*{animation:up .5s cubic-bezier(.2,.8,.2,1) both}
+.panel.swap>*:nth-child(2){animation-delay:.04s}.panel.swap>*:nth-child(3){animation-delay:.08s}.panel.swap>*:nth-child(4){animation-delay:.12s}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+</style>
+
+<section id="tour" aria-label="Recorrido de la vuelta al mundo">
+<div class="stage" id="stage">
+  <canvas id="globe" aria-hidden="true"></canvas>
+
+  <div class="intro" id="intro">
+    <h1>La vuelta<br>al <span>mundo</span></h1>
+    <p>Dos personas, un avión y las primeras cinco paradas. Desliza y el viaje avanza contigo.</p>
+    <div class="hint"><i></i>Desliza para despegar</div>
+    <div class="sample">Prototipo: la ruta, las fotos y los personajes son de ejemplo.</div>
+  </div>
+
+  <div class="shadow" id="shadow"></div>
+  <div class="plane" id="plane">
+    <svg viewBox="0 0 100 100" aria-label="Avión con dos pasajeros">
+      <g stroke="#1d2224" stroke-width="2.6" stroke-linejoin="round">
+        <path d="M41 40 L5 60 L5 66 L41 57Z" fill="#a41623"/>
+        <path d="M59 40 L95 60 L95 66 L59 57Z" fill="#a41623"/>
+        <circle cx="24" cy="54" r="4" fill="#384347"/><circle cx="76" cy="54" r="4" fill="#384347"/>
+        <path d="M43 78 L29 88 L29 93 L45 87Z" fill="#a41623"/>
+        <path d="M57 78 L71 88 L71 93 L55 87Z" fill="#a41623"/>
+        <path d="M50 4 C60 4 62 18 62 31 L61 75 C61 84 56 91 50 94 C44 91 39 84 39 75 L38 31 C38 18 40 4 50 4Z" fill="#fbf8f5"/>
+        <ellipse cx="50" cy="27" rx="10.5" ry="13" fill="#bfe0ec"/>
+      </g>
+      <!-- pasajero 1: calvo con barba -->
+      <g stroke="#1d2224" stroke-width="1.6">
+        <circle cx="45" cy="26" r="5" fill="#e9b78e"/>
+        <path d="M40.3 27.5 Q45 34.5 49.7 27.5 Q45 30 40.3 27.5Z" fill="#5a4632"/>
+      </g>
+      <circle cx="43.4" cy="25" r=".9" fill="#1d2224"/><circle cx="46.6" cy="25" r=".9" fill="#1d2224"/>
+      <!-- pasajera 2 -->
+      <g stroke="#1d2224" stroke-width="1.6">
+        <path d="M49.6 27 Q49 19 55 19.5 Q61 19 60.4 27 L60.4 32 L49.6 32Z" fill="#3a2a22"/>
+        <circle cx="55" cy="26.5" r="4.6" fill="#e9b78e"/>
+        <path d="M50.4 25 Q55 19.5 59.6 25 Q55 22.5 50.4 25Z" fill="#3a2a22"/>
+      </g>
+      <circle cx="53.5" cy="26.6" r=".9" fill="#1d2224"/><circle cx="56.5" cy="26.6" r=".9" fill="#1d2224"/>
+    </svg>
+  </div>
+
+<style>
+.cards{position:absolute;right:max(5vw,16px);top:12vh;width:min(270px,30vw);height:66vh;pointer-events:none}
+.pc{position:absolute;left:0;top:0;width:100%;background:#fbf8f5;color:#384347;padding:10px 10px 0;border-radius:2px;box-shadow:0 18px 34px rgba(20,24,26,.18),0 2px 4px rgba(20,24,26,.1);opacity:0;will-change:transform,opacity}
+.pc svg{display:block;width:100%;aspect-ratio:6/5;height:auto}
+.pc figcaption{font-size:14px;font-weight:500;padding:10px 2px 14px;line-height:1.3}
+.pc small{display:block;font-size:13px;color:#6b7478;font-weight:400}
+.rail{position:absolute;left:max(5vw,16px);right:max(5vw,16px);bottom:18px;height:44px}
+.rail .tr{position:absolute;left:0;right:0;top:21px;height:2px;background:var(--line)}
+.rail .fill{position:absolute;left:0;top:21px;height:2px;background:var(--red);width:0}
+.rail button{position:absolute;top:0;width:44px;height:44px;margin-left:-22px;border:0;background:none;padding:0;cursor:pointer;color:var(--ink)}
+.rail button::before{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--bg);border:2px solid var(--muted);transition:transform .2s,background .2s,border-color .2s}
+.rail button.on::before{background:var(--red);border-color:var(--red)}
+.rail button.now::before{transform:scale(1.5)}
+.rail button span{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;background:var(--bg);padding:2px 6px;border-radius:2px}
+.rail button:hover span,.rail button:focus-visible span,.rail button.now span{opacity:1}
+.rail button:focus-visible{outline:2px solid var(--red);outline-offset:-6px;border-radius:50%}
+.nogl{position:absolute;inset:auto 16px 50% 16px;text-align:center;color:var(--muted);display:none}
+@media (max-width:700px){
+  .intro p{font-size:16px}
+  .cards{top:12px;right:auto;left:50%;width:min(180px,46vw);height:46vh;transform:translateX(-50%)}
+  .pc figcaption{font-size:13px;padding:7px 2px 10px}
+  .panel{bottom:72px}
+  .panel .note{display:none}
+  .rail button span{display:none}
+  .plane{width:92px;height:92px}
+}
+</style>
+  <div class="cards" id="cards" aria-live="polite">
+    <figure class="pc" style="margin:0"></figure>
+    <figure class="pc" style="margin:0"></figure>
+    <figure class="pc" style="margin:0"></figure>
+  </div>
+
+  <div class="panel" id="panel">
+    <div class="kick" id="pk"></div>
+    <h2 id="pc"></h2>
+    <div class="meta" id="pm"></div>
+    <p class="note" id="pn"></p>
+  </div>
+
+  <nav class="rail" id="rail" aria-label="Paradas"><div class="tr"></div><div class="fill" id="fill"></div></nav>
+  <p class="nogl" id="nogl">Este navegador no pudo iniciar WebGL, así que el globo no se muestra.</p>
+</div>
+</section>
+
+<style>
+.how{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(24px,5vw,72px);align-items:start}
+.how h2{font-size:clamp(36px,5vw,52px)}
+.how .lead{color:var(--muted);margin:14px 0 0;max-width:36ch}
+.how ol{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.how li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.how li b{font-weight:600;color:var(--red)}
+.how li p{margin:0}
+.how code{font-size:14px;background:var(--line);padding:1px 5px;border-radius:3px}
+@media (max-width:760px){.how{grid-template-columns:minmax(0,1fr)}.how li{grid-template-columns:minmax(0,1fr);gap:4px}}
+</style>
+<section class="band" aria-label="Cómo está hecho">
+  <div class="how">
+    <div>
+      <h2>Cómo está hecho</h2>
+      <p class="lead">Son cinco capas sencillas, una encima de otra. Esta misma estructura es la que vas a construir con Claude Code dentro de tu sitio.</p>
+    </div>
+    <ol>
+      <li><b>Scroll a número</b><p><code>GSAP ScrollTrigger</code> con <code>scrub</code> convierte la posición del scroll en un solo número <code>t</code>, ya suavizado.</p></li>
+      <li><b>Línea de tiempo</b><p><code>t</code> se reparte en fases: intro, parada, vuelo, parada… Cada fase tiene su propio avance de 0 a 1.</p></li>
+      <li><b>Globo</b><p><code>Three.js</code>: una esfera con un mapa ilustrado pegado encima y una luz de estilo caricatura (<code>MeshToonMaterial</code>). El avión no se mueve: es el globo el que gira para dejar la posición actual justo debajo.</p></li>
+      <li><b>Ruta</b><p>Arcos de círculo máximo que suben y bajan como un vuelo real. Se revelan con <code>setDrawRange</code> según el avance.</p></li>
+      <li><b>Capas HTML</b><p>El avión, las fotos y los textos son HTML encima del canvas, animados con el mismo número. Ahí entran tu mascota y tus fotos reales.</p></li>
+    </ol>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+{
+const D = Math.PI / 180;
+const stops = [
+  {n:'Bogotá', c:'Colombia', lat:4.71, lon:-74.07, h:150, note:'Punto de partida. Maletas listas y el mapa abierto.', ph:['Monserrate al amanecer','Último tinto en casa','Despedida en El Dorado']},
+  {n:'Cocoa Beach', c:'Florida, EE. UU.', lat:28.32, lon:-80.61, h:190, note:'Playa, cohetes en Cabo Cañaveral y el Atlántico enfrente.', ph:['El muelle de Cocoa Beach','Un lanzamiento a lo lejos','Surf al amanecer']},
+  {n:'Nueva York', c:'EE. UU.', lat:40.71, lon:-74.01, h:220, note:'Rascacielos, metro y caminar hasta que duelan los pies.', ph:['Puente de Brooklyn','Central Park en otoño','Metro a medianoche']},
+  {n:'Valencia', c:'España', lat:39.47, lon:-0.38, h:32, note:'Paella de verdad y la Ciudad de las Artes.', ph:['Ciudad de las Artes y las Ciencias','Paella en la Malvarrosa','Jardín del Turia']},
+  {n:'Barcelona', c:'España', lat:41.39, lon:2.17, h:12, note:'Gaudí en cada esquina y el mar al final de la calle.', ph:['Sagrada Familia','Callejones del Gótico','Barceloneta al atardecer']},
+  {n:'Berlín', c:'Alemania', lat:52.52, lon:13.4, h:260, note:'Historia, arte urbano y la siguiente parada por definir.', ph:['East Side Gallery','Puerta de Brandeburgo','Café en Kreuzberg']}
+];
+const n = stops.length, IN = 1, DW = 1, FL = 1.4;
+const total = IN + n * DW + (n - 1) * FL;
+
+const tour = document.getElementById('tour'), stage = document.getElementById('stage');
+tour.style.height = `calc(${(total * 80).toFixed(0)}vh + 100vh)`;
+const $ = id => document.getElementById(id);
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => x < .5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
+const fmt = x => Math.round(x).toLocaleString('es-CO');
+
+/* Continentes simplificados [lon, lat] */
+const lands = [
+  [[-168,66],[-140,70],[-100,72],[-80,68],[-62,60],[-55,50],[-66,44],[-76,35],[-81,25],[-97,26],[-97,18],[-87,15],[-80,8],[-85,11],[-105,20],[-117,32],[-124,40],[-125,49],[-135,58],[-150,60],[-165,60]],
+  [[-55,60],[-42,60],[-20,70],[-20,80],[-40,83],[-60,80],[-70,77]],
+  [[-80,8],[-60,10],[-50,0],[-35,-5],[-38,-15],[-48,-25],[-58,-35],[-65,-42],[-68,-55],[-73,-50],[-72,-30],[-70,-18],[-81,-5]],
+  [[-10,36],[-9,43],[-2,44],[-5,48],[2,51],[8,54],[5,58],[10,63],[20,70],[30,70],[40,67],[45,55],[40,45],[28,41],[23,36],[15,38],[12,44],[3,42]],
+  [[-17,21],[-10,30],[-6,36],[10,37],[20,32],[32,31],[35,28],[43,12],[51,12],[40,-2],[40,-15],[33,-25],[20,-35],[15,-28],[12,-15],[13,-5],[9,4],[-8,4],[-17,14]],
+  [[28,41],[40,45],[45,55],[40,67],[60,70],[80,73],[105,78],[140,72],[180,68],[170,60],[155,58],[140,52],[130,42],[122,40],[121,30],[110,20],[108,12],[100,13],[98,8],[100,2],[104,1],[95,16],[90,22],[80,15],[77,8],[72,20],[66,25],[57,25],[50,30],[48,29],[55,22],[59,22],[52,16],[43,12],[35,28],[36,36]],
+  [[130,31],[135,34],[140,36],[142,40],[141,45],[145,44],[140,40],[137,35]],
+  [[95,5],[105,-6],[115,-8],[125,-9],[140,-8],[141,-3],[130,-1],[120,1],[118,7],[110,2],[104,-2]],
+  [[114,-22],[122,-18],[130,-12],[137,-12],[142,-11],[146,-19],[153,-27],[150,-37],[140,-38],[132,-32],[115,-34]],
+  [[-5,50],[1,51],[2,53],[-2,57],[-5,58],[-6,55],[-3,54],[-5,52]],
+  [[172,-34],[178,-38],[174,-41],[171,-46],[167,-46],[170,-42]],
+  [[44,-25],[47,-25],[50,-15],[49,-12],[44,-17]]
+];
+function pip(x, y, p) {
+  let ins = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i], [xj, yj] = p[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+
+/* Fotos de ejemplo: escenas SVG planas */
+function rng(s) { return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+function scene(h, kind, id, seed) {
+  const r = rng(seed + 11);
+  const g1 = `hsl(${h} 30% 32%)`, g2 = `hsl(${h} 24% 46%)`;
+  let s = `<svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 55% 72%)"/><stop offset="1" stop-color="hsl(${(h + 35) % 360} 62% 90%)"/></linearGradient></defs><rect width="120" height="100" fill="url(#${id})"/><circle cx="${(20 + r() * 80).toFixed(1)}" cy="${(18 + r() * 18).toFixed(1)}" r="${(7 + r() * 6).toFixed(1)}" fill="#fff6e0" opacity=".9"/>`;
+  if (kind === 0) {
+    s += `<path d="M0 66 Q30 ${(38 + r() * 14).toFixed(0)} 60 60 T120 56 V100 H0Z" fill="${g2}"/><path d="M0 80 Q40 64 80 78 T120 74 V100 H0Z" fill="${g1}"/>`;
+  } else if (kind === 1) {
+    s += `<path d="M0 72 Q60 58 120 70 V100 H0Z" fill="${g2}"/>`;
+    for (let x = 0; x < 120;) { const w = 7 + r() * 10, hh = 14 + r() * 34; s += `<rect x="${x.toFixed(1)}" y="${(82 - hh).toFixed(1)}" width="${(w - 1.5).toFixed(1)}" height="${(hh + 18).toFixed(1)}" fill="${g1}"/>`; x += w; }
+  } else {
+    s += `<rect y="62" width="120" height="38" fill="hsl(${h} 42% 40%)"/>`;
+    for (let k = 0; k < 4; k++) s += `<path d="M${(r() * 60).toFixed(0)} ${70 + k * 8} q6 -3 12 0 t12 0" stroke="#fff6e0" stroke-width="1.4" fill="none" opacity=".6"/>`;
+    const bx = 30 + r() * 60;
+    s += `<path d="M${bx.toFixed(1)} 66 h16 l-3 4 h-10Z" fill="${g1}"/><path d="M${(bx + 8).toFixed(1)} 64 V46 L${(bx + 16).toFixed(1)} 62Z" fill="#fbf8f5"/>`;
+  }
+  return s + '</svg>';
+}
+
+/* Riel de paradas */
+const tMid = i => IN + i * (DW + FL) + DW * .5;
+const rail = $('rail'), dots = [];
+stops.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.style.left = (tMid(i) / total * 100).toFixed(2) + '%';
+  b.setAttribute('aria-label', `Ir a ${s.n}`);
+  const sp = document.createElement('span'); sp.textContent = s.n; b.appendChild(sp);
+  b.addEventListener('click', () => {
+    const max = tour.offsetHeight - innerHeight;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollTo({ top: tour.offsetTop + tMid(i) / total * max, behavior: reduce ? 'auto' : 'smooth' });
+  });
+  rail.appendChild(b); dots.push(b);
+});
+
+/* Estado del scroll */
+const st = { t: 0 };
+let target = 0;
+const hasG = !!(window.gsap && window.ScrollTrigger);
+if (hasG) {
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.to(st, { t: total, ease: 'none', scrollTrigger: { trigger: tour, start: 'top top', end: 'bottom bottom', scrub: 1 } });
+} else {
+  const onS = () => { const max = tour.offsetHeight - innerHeight; target = clamp((scrollY - tour.offsetTop) / max) * total; };
+  addEventListener('scroll', onS, { passive: true }); onS();
+}
+
+function phase(t) {
+  if (t < IN) return { k: 'intro', i: 0, p: t / IN };
+  t -= IN;
+  for (let i = 0; i < n; i++) {
+    if (t < DW || i === n - 1) return { k: 'dwell', i, p: clamp(t / DW) };
+    t -= DW;
+    if (t < FL) return { k: 'fly', i, p: t / FL };
+    t -= FL;
+  }
+}
+
+/* Paneles */
+const panel = $('panel'), pk = $('pk'), pcEl = $('pc'), pm = $('pm'), pn = $('pn');
+const cards = [...document.querySelectorAll('.pc')];
+const cpos = [{ x: 0, y: 0, r: -6 }, { x: -14, y: 30, r: 5 }, { x: 10, y: 58, r: -2 }];
+let pKey = '', cStop = -1;
+const coord = s => `${Math.abs(s.lat).toFixed(2).replace('.', ',')}° ${s.lat >= 0 ? 'N' : 'S'} · ${Math.abs(s.lon).toFixed(2).replace('.', ',')}° ${s.lon >= 0 ? 'E' : 'O'}`;
+
+let three = false;
+try { three = !!window.THREE && !!document.createElement('canvas').getContext('webgl'); } catch (e) { three = false; }
+if (!three) $('nogl').style.display = 'block';
+
+let renderer, scene3, camera, globe, base, land, routeAll, routeDone, path = [], idx = [], legAng = [], legKm = [];
+if (three) {
+  renderer = new THREE.WebGLRenderer({ canvas: $('globe'), antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  scene3 = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
+  globe = new THREE.Group(); globe.rotation.order = 'XYZ'; scene3.add(globe);
+
+  const v3 = (lat, lon) => { const p = (90 - lat) * D, t = (lon + 180) * D; return new THREE.Vector3(-Math.sin(p) * Math.cos(t), Math.cos(p), Math.sin(p) * Math.sin(t)); };
+
+  /* Mapa ilustrado pintado en un canvas (equirectangular) y pegado a la esfera */
+  const MW = 2048, MH = 1024, mc = document.createElement('canvas'); mc.width = MW * 2; mc.height = MH * 2;
+  const m = mc.getContext('2d'); m.scale(2, 2);
+  const X = lon => (lon + 180) / 360 * MW, Y = lat => (90 - lat) / 180 * MH;
+  const shape = p => {
+    m.beginPath();
+    const q = p.map(([lo, la]) => [X(lo), Y(la)]), L = q.length;
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let s = mid(q[L - 1], q[0]); m.moveTo(s[0], s[1]);
+    for (let i = 0; i < L; i++) { const e = mid(q[i], q[(i + 1) % L]); m.quadraticCurveTo(q[i][0], q[i][1], e[0], e[1]); }
+    m.closePath();
+  };
+  const sea = m.createLinearGradient(0, 0, 0, MH);
+  sea.addColorStop(0, '#5aa7cf'); sea.addColorStop(.5, '#3f8fc2'); sea.addColorStop(1, '#5aa7cf');
+  m.fillStyle = sea; m.fillRect(0, 0, MW, MH);
+  m.lineJoin = 'round';
+  lands.forEach(p => { shape(p); m.strokeStyle = '#8cc8e0'; m.lineWidth = 26; m.stroke(); });
+  lands.forEach((p, k) => {
+    shape(p); m.fillStyle = k === 1 ? '#f4f1ea' : '#7db365'; m.fill();
+    m.save(); m.clip();
+    m.fillStyle = '#5f9a52';
+    for (let i = 0; i < 70; i++) { const [lo, la] = p[i % p.length]; m.beginPath(); m.arc(X(lo) + Math.sin(i * 7.3) * 50, Y(la) + Math.cos(i * 3.1) * 40, 26 + (i % 5) * 9, 0, 7); m.fill(); }
+    m.restore();
+  });
+  /* desiertos */
+  const sand = [[13, 23, 34, 11], [45, 23, 14, 8], [133, -25, 14, 9], [-70, -24, 5, 10], [-112, 33, 8, 6], [90, 42, 22, 6]];
+  m.save(); lands.forEach(p => shape(p)); m.fillStyle = '#d9b97a';
+  lands.forEach(p => { shape(p); m.save(); m.clip(); sand.forEach(([lo, la, rx, ry]) => { m.beginPath(); m.ellipse(X(lo), Y(la), rx / 360 * MW, ry / 180 * MH, 0, 0, 7); m.fill(); }); m.restore(); });
+  m.restore();
+  /* hielo polar */
+  m.fillStyle = '#f4f1ea'; m.fillRect(0, Y(-68), MW, MH); m.fillRect(0, 0, MW, Y(83));
+  m.strokeStyle = '#2b3437'; m.lineWidth = 5;
+  m.beginPath(); m.moveTo(0, Y(-68)); for (let x = 0; x <= MW; x += 32) m.lineTo(x, Y(-68) + Math.sin(x * .02) * 10); m.stroke();
+  lands.forEach(p => { shape(p); m.stroke(); });
+  const earthTex = new THREE.CanvasTexture(mc);
+  earthTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+  const gm = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.LuminanceFormat);
+  gm.minFilter = gm.magFilter = THREE.NearestFilter; gm.needsUpdate = true;
+  base = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshToonMaterial({ map: earthTex, gradientMap: gm }));
+  globe.add(base);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.07, 64, 48), new THREE.MeshBasicMaterial({ color: 0x9fd3ea, transparent: true, opacity: .22, side: THREE.BackSide }));
+  scene3.add(halo);
+  scene3.add(new THREE.AmbientLight(0xffffff, .55));
+  const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(-3, 2.5, 4); scene3.add(sun);
+
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(32, 32, 28, 0, 7); cx.fill();
+  const dotTex = new THREE.CanvasTexture(c);
+
+  for (let i = 0; i < n - 1; i++) {
+    const a = v3(stops[i].lat, stops[i].lon), b = v3(stops[i + 1].lat, stops[i + 1].lon);
+    const ang = a.angleTo(b), steps = Math.max(30, Math.round(ang * 150)), hgt = .04 + .1 * ang / Math.PI;
+    legAng.push(ang); legKm.push(ang * 6371);
+    idx.push(path.length - (i > 0 ? 1 : 0));
+    for (let j = i > 0 ? 1 : 0; j <= steps; j++) {
+      const s = j / steps, sa = Math.sin(ang);
+      const p = a.clone().multiplyScalar(Math.sin((1 - s) * ang) / sa).add(b.clone().multiplyScalar(Math.sin(s * ang) / sa));
+      path.push(p.multiplyScalar(1 + hgt * Math.sin(Math.PI * s)));
+    }
+  }
+  idx.push(path.length - 1);
+  const pa = new THREE.Float32BufferAttribute(path.flatMap(p => [p.x, p.y, p.z]), 3);
+  const g1 = new THREE.BufferGeometry(); g1.setAttribute('position', pa);
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', pa);
+  routeAll = new THREE.Points(g1, new THREE.PointsMaterial({ size: .011, map: dotTex, color: 0x384347, transparent: true, opacity: .45, alphaTest: .2 }));
+  routeDone = new THREE.Points(g2, new THREE.PointsMaterial({ size: .026, map: dotTex, color: 0xa41623, transparent: true, alphaTest: .4 }));
+  globe.add(routeAll, routeDone);
+
+  const ringM = new THREE.MeshBasicMaterial({ color: 0xa41623, side: THREE.DoubleSide });
+  stops.forEach(s => {
+    const v = v3(s.lat, s.lon);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.02, .032, 32), ringM);
+    ring.position.copy(v.clone().multiplyScalar(1.004)); ring.lookAt(v.clone().multiplyScalar(2));
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(.011, 20), ringM);
+    dot.position.copy(v.clone().multiplyScalar(1.004)); dot.lookAt(v.clone().multiplyScalar(2));
+    globe.add(ring, dot);
+  });
+  ringM.userData.all = true;
+
+  const theme = () => {
+    const dt = document.documentElement.dataset.theme;
+    const dark = dt === 'dark' || (!dt && matchMedia('(prefers-color-scheme: dark)').matches);
+    routeAll.material.color.set(dark ? 0xefe5df : 0x2b3437);
+    routeDone.material.color.set(dark ? 0xe0464f : 0xa41623);
+    ringM.color.set(dark ? 0xe0464f : 0xa41623);
+  };
+  theme();
+  new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+
+  const size = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  const ro = new ResizeObserver(size); ro.observe(stage); size();
+}
+
+const plane = $('plane'), shadow = $('shadow'), intro = $('intro'), fill = $('fill');
+let heading = null;
+const at = u => { const a = Math.max(0, Math.min(path.length - 1, Math.floor(u))), b = Math.min(a + 1, path.length - 1); return path[a].clone().lerp(path[b], u - a); };
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function setPanel(P) {
+  const key = P.k === 'fly' ? 'f' + P.i : 's' + P.i;
+  if (key !== pKey) {
+    pKey = key;
+    if (P.k === 'fly') {
+      const d = stops[P.i + 1];
+      pk.textContent = `En vuelo desde ${stops[P.i].n}`;
+      pcEl.textContent = d.n; pn.textContent = '';
+    } else {
+      const s = stops[P.i];
+      pk.textContent = P.i === 0 ? `Punto de partida · ${s.c}` : `Parada ${P.i} de ${n - 1} · ${s.c}`;
+      pcEl.textContent = s.n; pm.textContent = coord(s); pn.textContent = s.note;
+    }
+    panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap');
+  }
+  if (P.k === 'fly' && legKm.length) pm.textContent = `${fmt(legKm[P.i] * ease(P.p))} de ${fmt(legKm[P.i])} km`;
+}
+
+function setCards(P) {
+  if (P.k !== 'dwell') { cards.forEach(c => c.style.opacity = 0); return; }
+  const i = P.i, s = stops[i];
+  if (cStop !== i) {
+    cStop = i;
+    cards.forEach((c, j) => { c.innerHTML = scene(s.h + j * 12, j, `sk${i}_${j}`, i * 7 + j) + `<figcaption>${s.ph[j]}<small>${s.n} · foto de ejemplo</small></figcaption>`; });
+  }
+  cards.forEach((c, j) => {
+    const e = ease(clamp((P.p - .04 - j * .09) / .26));
+    const o = i === n - 1 ? 0 : ease(clamp((P.p - .8) / .18));
+    const q = cpos[j];
+    c.style.opacity = (e * (1 - o)).toFixed(3);
+    c.style.transform = `translate(${q.x}%, ${((1 - e) * 70 - o * 50).toFixed(1)}px) rotate(${(q.r + (1 - e) * 9).toFixed(2)}deg)`;
+    c.style.top = q.y + '%';
+  });
+}
+
+function frame() {
+  if (!hasG) st.t += (target - st.t) * .12;
+  const P = phase(st.t);
+  const ik = P.k === 'intro' ? P.p : 1;
+  intro.style.opacity = (1 - clamp(ik * 1.7)).toFixed(3);
+  intro.style.transform = `translateY(${(-ik * 40).toFixed(1)}px)`;
+  panel.style.opacity = clamp((ik - .55) / .35).toFixed(3);
+  setPanel(P); setCards(P);
+  fill.style.width = (st.t / total * 100).toFixed(2) + '%';
+  dots.forEach((d, i) => { d.classList.toggle('on', st.t >= tMid(i) - DW * .5); d.classList.toggle('now', P.k === 'dwell' && P.i === i); });
+
+  if (three) {
+    let u = idx[0];
+    if (P.k === 'dwell') u = idx[P.i];
+    if (P.k === 'fly') u = idx[P.i] + ease(P.p) * (idx[P.i + 1] - idx[P.i]);
+    const pos = at(u), dir = pos.clone().normalize();
+    const lat = Math.asin(dir.y), lon = Math.atan2(-dir.z, dir.x);
+    let a = -Math.PI / 2 - lon, b = lat;
+    const near = camera.aspect < .8 ? 4.7 : 3.7;
+    let dist = near;
+    if (P.k === 'intro') { const e = ease(P.p); a -= (1 - e) * 2.4; b *= e; dist = 7.5 + (near - 7.5) * e; }
+    if (P.k === 'fly') dist = near + legAng[P.i] * .4 * Math.sin(Math.PI * P.p);
+    globe.rotation.set(b, a, 0);
+    camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0);
+    routeDone.geometry.setDrawRange(0, Math.floor(u) + 1);
+
+    const W = stage.clientWidth, H = stage.clientHeight, last = path.length - 1;
+    let p1 = pos, p2 = at(u + 6);
+    if (u + 6 > last) { p1 = at(u - 6); p2 = pos; }
+    const s1 = p1.clone().applyEuler(globe.rotation).project(camera), s2 = p2.clone().applyEuler(globe.rotation).project(camera);
+    const dx = (s2.x - s1.x) * W / 2, dy = -(s2.y - s1.y) * H / 2;
+    if (Math.hypot(dx, dy) > .3) { const tgt = Math.atan2(dx, -dy); heading = heading === null ? tgt : heading + wrap(tgt - heading) * .18; }
+    const alt = pos.length() - 1, sc = .85 + alt * 4.5;
+    const po = P.k === 'intro' ? clamp((P.p - .5) / .35) : 1;
+    plane.style.opacity = po; shadow.style.opacity = (po * .5).toFixed(3);
+    plane.style.transform = `translate(-50%,-50%) rotate(${(heading || 0).toFixed(4)}rad) scale(${sc.toFixed(3)})`;
+    shadow.style.transform = `translate(calc(-50% + ${(alt * 170).toFixed(1)}px), calc(-50% + ${(alt * 240).toFixed(1)}px)) scale(${(sc * .9).toFixed(3)})`;
+    renderer.render(scene3, camera);
+  } else {
+    plane.style.display = shadow.style.display = 'none';
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
