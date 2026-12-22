@@ -44,7 +44,35 @@
   /* Tema oscuro de Photography */
   --color-photo-bg: #0a0a0a;
 
+  /* Space mode for /around-the-world (docs/prototypes/desk-intro/SPEC.md §3).
+     star is the starfield canvas color: the JS copies the hex. */
+  --color-space-bg: #07090d;
+  --color-space-ink: #efe5df;
+  --color-space-muted: #9aa3a8;
+  --color-space-red: #ef5a62;
+  --color-space-line: rgb(239 229 223 / 0.2);
+  --color-space-halo: #9fd3ea;
+  --color-star: #f4f0e4;
+
   --font-display: "TuskerGrotesk", sans-serif;
   --font-body: "Montserrat", sans-serif;
   --font-mono: "Space Mono", monospace;
+}
+
+/* space:* applies inside data-space (the /around-the-world stage in space
+   mode). E.g. text-red-500 space:text-space-red. */
+@custom-variant space (&:where([data-space], [data-space] *));
+
+/*
+ * 0.7 s fade between beige and space. Only elements with their own color need
+ * it: elements that inherit color animate with their parent.
+ */
+@utility space-transition {
+  transition-property: color, background-color, border-color, text-shadow;
+  transition-duration: 0.7s;
+  transition-timing-function: ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }

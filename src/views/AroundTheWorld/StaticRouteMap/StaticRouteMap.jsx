@@ -9,7 +9,10 @@ import {
 // Same palette as the globe (src/assets/tailwind.css).
 const ROUTE_COLOR = "#efe5df"; // beige-500
 const FLOWN_COLOR = "#a41623"; // red-500
-const STAGE_COLOR = "#efe5df"; // beige-500, the stage behind the map
+// The stage behind the map: beige, or the space background in space mode
+// (data-space on the stage).
+const STAGE_STOP_CLASSES =
+  "[stop-color:var(--color-beige-500)] space:[stop-color:var(--color-space-bg)]";
 
 // Points per leg. Great circles are curves on a flat map, so a leg needs
 // several segments to look like the arc the globe draws.
@@ -204,8 +207,12 @@ export function StaticRouteMap({ stops, upcomingStops, currentIndex }) {
               x2={0}
               y2={MAP_TOP + EDGE_FADE}
             >
-              <stop offset="0" stopColor={STAGE_COLOR} />
-              <stop offset="1" stopColor={STAGE_COLOR} stopOpacity="0" />
+              <stop offset="0" className={STAGE_STOP_CLASSES} />
+              <stop
+                offset="1"
+                className={STAGE_STOP_CLASSES}
+                stopOpacity="0"
+              />
             </linearGradient>
             <linearGradient
               id={`${fadeId}-bottom`}
@@ -215,8 +222,12 @@ export function StaticRouteMap({ stops, upcomingStops, currentIndex }) {
               x2={0}
               y2={MAP_BOTTOM - EDGE_FADE}
             >
-              <stop offset="0" stopColor={STAGE_COLOR} />
-              <stop offset="1" stopColor={STAGE_COLOR} stopOpacity="0" />
+              <stop offset="0" className={STAGE_STOP_CLASSES} />
+              <stop
+                offset="1"
+                className={STAGE_STOP_CLASSES}
+                stopOpacity="0"
+              />
             </linearGradient>
           </defs>
           {/* 1° past the image on each side hides its antialiased edge. */}

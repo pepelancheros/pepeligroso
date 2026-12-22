@@ -5,6 +5,7 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 - **Node 22** (`.nvmrc`, que Netlify también lee). Tailwind v4 exige Node ≥ 20: con 16/18 el build falla, y un `npm i` hecho con el npm de Node 16 no instala los binarios nativos de Tailwind.
 - Rutas: `src/App.jsx` (`<Routes>` dentro del `<BrowserRouter>` de `src/main.jsx`). Una vista por carpeta en `src/views/<Nombre>/`.
 - Design system: `DESIGN_SYSTEM.md` (estado actual + propuesta de consolidación).
+- **Idioma en código**: todo código, nombre de archivo y comentario nuevo va en inglés (componentes en PascalCase, una carpeta por vista o componente, hooks como `useX.jsx` en `src/utilities/`). Los comentarios en español que queden en archivos existentes se traducen a inglés cuando toque editarlos (por ejemplo, al migrar cada vista o componente de Sass a Tailwind).
 
 ### Estilos: migración de SCSS/BEM a Tailwind
 
@@ -37,7 +38,6 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 - Se carga con **`React.lazy` + `<Suspense>`** desde `src/App.jsx`, para que three/R3F/drei queden en su propio chunk de webpack y Home y Photography no los descarguen.
 - **Estilos en Tailwind** (ver la sección de migración). Es código nuevo: nada de `.scss` para esta página. Los colores dentro de la escena 3D (materiales, líneas) se pasan como strings hex en JS: tomarlos de la paleta de `src/assets/tailwind.css` y no inventar nuevos.
 - **El texto visible de la página va en inglés**, también el contenido de `worldTrip.js` (más adelante se verá cómo hacerla multilenguaje).
-- **Código, nombres de archivo y comentarios en inglés**, con las convenciones del repo: componentes en PascalCase (`Globe.jsx`), una carpeta por vista o componente, hooks como `useX.jsx` en `src/utilities/`.
 
 ### Imágenes y assets en webpack
 
@@ -57,6 +57,14 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 - Los libros son `books.svg` en un `<img>` detrás del canvas, alineados cada frame con la base 3D. Si se redibuja el SVG, actualizar `BOOKS_SVG` (punto de apoyo y escala).
 - Desviación del SPEC: la cámara inicial en celular es `(0, 0, 11.5)`, no `(0, −2.1, 11.5)`; con −2.1 el globo queda encima del título. Y en pantallas horizontales de menos de 500 px de alto (celular de lado) hay una tercera cámara, `SHORT_START`, para que el arco no quede bajo el navbar ni toque el título.
 - El giro en reposo no se frena solo: sigue girando mientras estés en la intro. Es una excepción consciente a R-39 (sin control de pausa); `prefers-reduced-motion` sí lo detiene.
+
+### Modo espacio
+
+- SPEC §3. `getSpaceIntensity` (`deskIntro.js`) da `sp`; pasado `SPACE_MODE_THRESHOLD` la página activa el modo espacio.
+- Estado en `App.jsx`: la página lo escribe con `useSpaceMode` (`src/utilities/useSpaceMode.jsx`, contexto; se apaga al desmontar) y el navbar lo recibe como prop `spaceMode`, que solo aplica en `/around-the-world`.
+- Colores: tokens `space-*` y `star` en `@theme` (espejo en `_variables.scss` para el navbar). En la página, variante `space:` (activa con `data-space` en el escenario) + utilidad `space-transition` (0.7 s).
+- Estrellas: `StarField/StarField.jsx`, canvas 2D dibujado desde el `useFrame` de `Globe.jsx`. El titileo y las fugaces no se detienen solos ni tienen control de pausa: excepción consciente a R-39, como el giro en reposo; `prefers-reduced-motion` sí los detiene.
+- Desviación del SPEC: en espacio el halo no se atenúa a 0.07. Pasa de `blue-500` a `space-halo` (`#9fd3ea`) con opacidad 0.45; con el valor del SPEC no se veía sobre el fondo oscuro.
 
 ### Contenido de las paradas
 

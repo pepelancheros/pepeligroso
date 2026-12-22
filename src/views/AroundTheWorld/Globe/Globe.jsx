@@ -38,15 +38,22 @@ import {
   INTRO_CONTENT_START,
   getDeskCamera,
   getDeskTransition,
+  getSpaceIntensity,
 } from "../DeskStand/deskIntro.js";
 import { StaticRouteMap } from "../StaticRouteMap/StaticRouteMap.jsx";
+import { StarField } from "../StarField/StarField.jsx";
 import { usePrefersReducedMotion } from "../../../utilities/usePrefersReducedMotion.jsx";
 
 // Scene colors come from the brand palette in src/assets/tailwind.css.
 const LIGHT_COLOR = "#ffffff"; // white
-const HALO_COLOR = "#07004d"; // blue-500, reads as atmosphere on the beige stage
+const HALO_COLOR = new Color("#07004d"); // blue-500, reads as atmosphere on the beige stage
+const HALO_COLOR_SPACE = new Color("#9fd3ea"); // space-halo, pale blue glow against space
 const HALO_OPACITY = 0.35;
 const HALO_OPACITY_DESK = 0.05;
+const HALO_OPACITY_SPACE = 0.45;
+
+// Star parallax: px the sky slides per radian the globe turns.
+const STAR_DRIFT = 18;
 
 const CAMERA_FOV = 35; // vertical field of view, in degrees
 
@@ -248,6 +255,7 @@ function GlobeScene({
   planeRef,
   shadowRef,
   booksRef,
+  starsRef,
 }) {
   const tiltRef = useRef(null);
   const globeRef = useRef(null);
@@ -293,7 +301,7 @@ function GlobeScene({
 
   const haloUniforms = useMemo(
     () => ({
-      color: { value: new Color(HALO_COLOR) },
+      color: { value: HALO_COLOR.clone() },
       opacity: { value: HALO_OPACITY },
     }),
     []
@@ -335,12 +343,24 @@ function GlobeScene({
     tiltRef.current.updateMatrixWorld();
 
     // On the beige desk the halo reads as a gray shadow: subtle there, full
-    // strength once the camera has flown in.
+    // strength once the camera has flown in, pale blue against space.
+    const space = getSpaceIntensity(isIntro ? phase.progress : 1);
+    haloUniforms.color.value.copy(HALO_COLOR).lerp(HALO_COLOR_SPACE, space);
     haloUniforms.opacity.value = MathUtils.lerp(
-      HALO_OPACITY_DESK,
-      HALO_OPACITY,
-      desk.approach
+      MathUtils.lerp(HALO_OPACITY_DESK, HALO_OPACITY, desk.approach),
+      HALO_OPACITY_SPACE,
+      space
     );
+
+    // A 2D canvas behind this one, drawn from the same loop. Sliding it
+    // against the globe's turn makes the globe read as closer than the sky.
+    starsRef.current?.draw({
+      intensity: space,
+      time: clock.elapsedTime,
+      delta,
+      drift: -rotation.y * STAR_DRIFT,
+      reduceMotion,
+    });
     updateDesk(
       {
         desk: deskRef.current,
@@ -511,7 +531,7 @@ class GlobeErrorBoundary extends Component {
 }
 
 const STATUS_CLASSES =
-  "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm text-black-500";
+  "absolute inset-x-6 top-1/2 m-0 -translate-y-1/2 text-center font-body text-sm";
 
 // Asked once per page load. Creating a context to check costs a little GPU
 // memory, so it's released right away.
@@ -540,6 +560,7 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   const planeRef = useRef(null);
   const shadowRef = useRef(null);
   const booksRef = useRef(null);
+  const starsRef = useRef(null);
   const [webGL] = useState(hasWebGL);
 
   // A route needs at least one leg; tripStops.js warns about it in development.
@@ -560,49 +581,55 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   );
 
   return (
-    // On phones the panel takes the top and the photos the bottom: shifting
-    // the whole layer down 7svh puts the plane in the gap between them. The
-    // strip it uncovers up top is the stage's own color, so it doesn't show.
-    <div className="absolute inset-0 max-md:top-[7svh] max-md:-bottom-[7svh]">
-      {webGL ? (
-        <GlobeErrorBoundary fallback={staticMap}>
-          <Suspense
-            fallback={<p className={STATUS_CLASSES}>Loading the map</p>}
-          >
-            {/* Before the canvas in the DOM, so it paints underneath and
-                the 3D base sits on top of the books. */}
-            <DeskBooks booksRef={booksRef} />
-            <Canvas
-              aria-hidden="true"
-              // flat = no tone mapping, so the palette colors render as written.
-              flat
-              dpr={[1, MAX_DPR]}
-              camera={{
-                fov: CAMERA_FOV,
-                near: 0.1,
-                far: 100,
-                // useFrame sets the real distance on the first frame.
-                position: [0, 0, 8],
-              }}
-              // Purely visual: let wheel and touch fall through to the page scroll.
-              style={{ pointerEvents: "none" }}
+    <>
+      {/* Outside the shifted layer below, so the sky covers the whole stage.
+          Only with WebGL: the globe's frame loop is what draws it. */}
+      {webGL && <StarField starsRef={starsRef} />}
+      {/* On phones the panel takes the top and the photos the bottom: shifting
+          the whole layer down 7svh puts the plane in the gap between them. The
+          strip it uncovers up top is the stage's own color, so it doesn't show. */}
+      <div className="absolute inset-0 max-md:top-[7svh] max-md:-bottom-[7svh]">
+        {webGL ? (
+          <GlobeErrorBoundary fallback={staticMap}>
+            <Suspense
+              fallback={<p className={STATUS_CLASSES}>Loading the map</p>}
             >
-              <GlobeScene
-                tRef={tRef}
-                stops={stops}
-                upcomingStops={upcomingStops}
-                currentIndex={currentIndex}
-                planeRef={planeRef}
-                shadowRef={shadowRef}
-                booksRef={booksRef}
-              />
-            </Canvas>
-            <Plane planeRef={planeRef} shadowRef={shadowRef} />
-          </Suspense>
-        </GlobeErrorBoundary>
-      ) : (
-        staticMap
-      )}
-    </div>
+              {/* Before the canvas in the DOM, so it paints underneath and
+                  the 3D base sits on top of the books. */}
+              <DeskBooks booksRef={booksRef} />
+              <Canvas
+                aria-hidden="true"
+                // flat = no tone mapping, so the palette colors render as written.
+                flat
+                dpr={[1, MAX_DPR]}
+                camera={{
+                  fov: CAMERA_FOV,
+                  near: 0.1,
+                  far: 100,
+                  // useFrame sets the real distance on the first frame.
+                  position: [0, 0, 8],
+                }}
+                // Purely visual: let wheel and touch fall through to the page scroll.
+                style={{ pointerEvents: "none" }}
+              >
+                <GlobeScene
+                  tRef={tRef}
+                  stops={stops}
+                  upcomingStops={upcomingStops}
+                  currentIndex={currentIndex}
+                  planeRef={planeRef}
+                  shadowRef={shadowRef}
+                  booksRef={booksRef}
+                  starsRef={starsRef}
+                />
+              </Canvas>
+              <Plane planeRef={planeRef} shadowRef={shadowRef} />
+            </Suspense>
+          </GlobeErrorBoundary>
+        ) : (
+          staticMap
+        )}
+      </div>
+    </>
   );
 }

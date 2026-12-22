@@ -1,6 +1,7 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar/Navbar.jsx";
+import { SpaceModeContext } from "./utilities/useSpaceMode.jsx";
 import { HomeView } from "./views/Home/Home.jsx";
 import { PhotographyView } from "./views/Photography/Photography.jsx";
 
@@ -13,24 +14,30 @@ const AroundTheWorldView = lazy(() =>
 );
 
 function App() {
+  // Set by /around-the-world (useSpaceMode), read by the navbar.
+  const [spaceMode, setSpaceMode] = useState(false);
+  const spaceModeValue = useMemo(() => [spaceMode, setSpaceMode], [spaceMode]);
+
   return (
     <div className="App">
       <header>
-        <Navbar />
+        <Navbar spaceMode={spaceMode} />
       </header>
-      <Routes>
-        <Route path="/" element={<HomeView />} />
-        <Route path="/photography" element={<PhotographyView />} />
-        <Route path="/photography/:slug" element={<PhotographyView />} />
-        <Route
-          path="/around-the-world"
-          element={
-            <Suspense fallback={null}>
-              <AroundTheWorldView />
-            </Suspense>
-          }
-        />
-      </Routes>
+      <SpaceModeContext.Provider value={spaceModeValue}>
+        <Routes>
+          <Route path="/" element={<HomeView />} />
+          <Route path="/photography" element={<PhotographyView />} />
+          <Route path="/photography/:slug" element={<PhotographyView />} />
+          <Route
+            path="/around-the-world"
+            element={
+              <Suspense fallback={null}>
+                <AroundTheWorldView />
+              </Suspense>
+            }
+          />
+        </Routes>
+      </SpaceModeContext.Provider>
     </div>
   );
 }

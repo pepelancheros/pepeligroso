@@ -1,18 +1,20 @@
 import { formatArrival } from "../tripStops.js";
 
-const LABEL_CLASSES =
-  "m-0 font-mono text-xs uppercase tracking-widest text-black-500/70";
+// Colors with their own value (not inherited from the stage) fade with it.
+const MUTED_CLASSES = "space-transition space:text-space-muted";
+
+const LABEL_CLASSES = `m-0 font-mono text-xs uppercase tracking-widest text-black-500/70 ${MUTED_CLASSES}`;
 
 function UpcomingList({ stops }) {
   return (
-    <div className="mt-4 border-0 border-t border-dashed border-black-500/40 pt-3 md:mt-6 md:pt-4">
+    <div className="space-transition mt-4 border-0 border-t border-dashed border-black-500/40 pt-3 space:border-space-line md:mt-6 md:pt-4">
       <p className={LABEL_CLASSES}>Coming up</p>
       <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-body text-sm md:mt-2">
         {stops.map((stop) => (
           <li key={stop.city}>
             {stop.city}, {stop.country}
             {stop.arrival && (
-              <span className="text-black-500/60">
+              <span className={`text-black-500/60 ${MUTED_CLASSES}`}>
                 {" · "}
                 <time dateTime={stop.arrival}>
                   {formatArrival(stop.arrival)}
@@ -46,7 +48,7 @@ export function StopPanel({ stop, stopIndex, upcomingStops }) {
             We’re here
           </p>
         )}
-        <p className="m-0 font-mono text-xs font-bold uppercase tracking-widest text-red-500">
+        <p className="space-transition m-0 font-mono text-xs font-bold uppercase tracking-widest text-red-500 space:text-space-red">
           {stop.country}
         </p>
       </div>

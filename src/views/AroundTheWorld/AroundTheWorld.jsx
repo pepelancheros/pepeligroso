@@ -20,7 +20,10 @@ import { splitTrip } from "./tripStops.js";
 import {
   INTRO_CONTENT_START,
   INTRO_TITLE_END,
+  SPACE_MODE_THRESHOLD,
+  getSpaceIntensity,
 } from "./DeskStand/deskIntro.js";
+import { useSpaceMode } from "../../utilities/useSpaceMode.jsx";
 import { createFlightPath } from "./flightPath.js";
 import { Globe } from "./Globe/Globe.jsx";
 import { StopPanel } from "./StopPanel/StopPanel.jsx";
@@ -94,6 +97,9 @@ export function AroundTheWorldView() {
     flownStops.map(() => false)
   );
 
+  // Lives in App.jsx so the navbar follows it too; resets when leaving.
+  const [spaceMode, setSpaceMode] = useSpaceMode();
+
   useAssistedScroll(stagePoints, timelineRef, stageDurations);
 
   useGSAP(
@@ -119,10 +125,20 @@ export function AroundTheWorldView() {
   function buildTimeline(reduceMotion) {
     const state = { t: 0 };
     let requestedNear = -1;
+    let inSpace = null;
 
     const render = () => {
       tRef.current = state.t;
       const phase = getPhase(state.t, flownStops.length);
+
+      // render runs on every scroll frame: only touch React state when the
+      // mode actually flips.
+      const k = phase.kind === "intro" ? phase.progress : 1;
+      const space = getSpaceIntensity(k) > SPACE_MODE_THRESHOLD;
+      if (space !== inSpace) {
+        inSpace = space;
+        setSpaceMode(space);
+      }
 
       const near = getNearStop(phase);
       if (near !== requestedNear) {
@@ -254,7 +270,11 @@ export function AroundTheWorldView() {
           height: `calc(${tripLength * SCROLL_SVH_PER_UNIT}svh + 100svh)`,
         }}
       >
-        <div className="sticky top-0 h-svh overflow-hidden bg-beige-500 text-black-500">
+        {/* data-space turns on the space: variants for everything inside. */}
+        <div
+          data-space={spaceMode ? "" : undefined}
+          className="space-transition sticky top-0 h-svh overflow-hidden bg-beige-500 text-black-500 space:bg-space-bg space:text-space-ink"
+        >
           <Globe
             tRef={tRef}
             stops={flownStops}
@@ -286,7 +306,7 @@ export function AroundTheWorldView() {
           ))}
 
           {/* One shared grid cell: panels stack, the box fits the tallest. */}
-          <div className="pointer-events-none absolute inset-x-4 top-24 grid text-shadow-md text-shadow-beige-500 md:inset-x-auto md:left-[5vw] md:top-1/2 md:w-80 md:-translate-y-1/2">
+          <div className="pointer-events-none absolute inset-x-4 top-24 grid text-shadow-md text-shadow-beige-500 space-transition space:text-shadow-space-bg md:inset-x-auto md:left-[5vw] md:top-1/2 md:w-80 md:-translate-y-1/2">
             {flownStops.map((stop, i) => (
               <StopPanel
                 key={stop.city}

@@ -12,6 +12,13 @@ $color-green-500: #597656;
 $color-blue-300: #0f52ba;
 $color-blue-500: #07004d;
 
+// Space mode for /around-the-world (docs/prototypes/desk-intro/SPEC.md §3).
+// Only the tokens used by the navbar; the full palette lives in @theme.
+$color-space-bg: #07090d;
+$color-space-ink: #efe5df;
+$color-space-red: #ef5a62;
+$color-space-line: rgba(239, 229, 223, 0.2);
+
 $generic-border: 1px solid rgba(56, 67, 71, 0.37);
 
 // Sizes system in rem to use in the font-sizes, spacing, etc.

@@ -98,12 +98,49 @@
       border-bottom-color: $color-red-500;
     }
   }
+
+  // /around-the-world: the bar follows the page between beige and space. The
+  // border is always there (transparent in beige) so the height doesn't shift.
+  &--themed {
+    border-bottom: 1px solid transparent;
+    transition: background-color 0.7s ease, border-color 0.7s ease;
+
+    .navbar__title,
+    .navbar__link,
+    .red-text {
+      transition: color 0.7s ease, border-color 0.7s ease;
+    }
+  }
+
+  &--space {
+    background-color: $color-space-bg;
+    border-bottom-color: $color-space-line;
+
+    .navbar__title,
+    .navbar__link {
+      color: $color-space-ink;
+    }
+
+    .red-text,
+    .navbar__link:hover {
+      color: $color-space-red;
+    }
+
+    .navbar__link--active {
+      color: $color-space-red;
+      border-bottom-color: $color-space-red;
+    }
+  }
 }
 
-// Va al final a propósito: empata en especificidad con la regla que define el
-// transition, así que solo gana si aparece después.
+// Va al final a propósito: empata en especificidad con las reglas que definen
+// el transition, así que solo gana si aparece después.
 @media (prefers-reduced-motion: reduce) {
-  .navbar__icon {
+  .navbar__icon,
+  .navbar--themed,
+  .navbar--themed .navbar__title,
+  .navbar--themed .navbar__link,
+  .navbar--themed .red-text {
     transition: none;
   }
 }

@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useMatch } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../Icon/Icon.jsx";
 import "./Navbar.scss";
@@ -7,9 +7,13 @@ import "./Navbar.scss";
 // que no puede recibir una ref desde la vista y lo busca en el DOM.
 const HERO_ICON_SELECTOR = ".icon__container--hero";
 
-export default function Navbar() {
+// `spaceMode` comes from /around-the-world (useSpaceMode, via App.jsx) and
+// only applies on that route: outside it the navbar has no transition at all.
+export default function Navbar({ spaceMode = false }) {
   const { pathname } = useLocation();
   const isPhotography = pathname.startsWith("/photography");
+  // useMatch, not ===: the route also matches "/around-the-world/".
+  const isTrip = useMatch("/around-the-world") !== null;
   const navRef = useRef(null);
   const [heroIconHidden, setHeroIconHidden] = useState(false);
 
@@ -42,7 +46,9 @@ export default function Navbar() {
   return (
     <nav
       ref={navRef}
-      className={`navbar${isPhotography ? " navbar--dark" : ""}`}
+      className={`navbar${isPhotography ? " navbar--dark" : ""}${
+        isTrip ? " navbar--themed" : ""
+      }${isTrip && spaceMode ? " navbar--space" : ""}`}
     >
       <NavLink to="/" className="navbar__brand">
         <span className="navbar__title">

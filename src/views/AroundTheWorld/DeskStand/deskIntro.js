@@ -42,6 +42,13 @@ export function getDeskTransition(k) {
   };
 }
 
+// How far into space (0..1) at intro progress k; 1 for the whole trip.
+// Past SPACE_MODE_THRESHOLD the page and the navbar switch palette.
+export function getSpaceIntensity(k) {
+  return clamp01((k - 0.6) / 0.3);
+}
+export const SPACE_MODE_THRESHOLD = 0.5;
+
 // Camera at t = 0. Landscape: the globe right of the title. Short landscape
 // (phones on their side): farther back and lower, clear of the navbar.
 // Portrait: centered, the whole desk under the title.
