@@ -271,7 +271,7 @@ function GlobeScene({
   const upcomingRef = useRef(null);
   const upcomingMaterialsRef = useRef(null);
   // Smoothed plane state, carried between frames. null = not placed yet.
-  const motionRef = useRef({ heading: null, bank: 0 });
+  const motionRef = useRef({ heading: null, bank: 0, flying: false });
   const gl = useThree((state) => state.gl);
 
   const map = useTexture(worldMapUrl, (texture) => {
@@ -448,6 +448,11 @@ function GlobeScene({
       : 1;
 
     planeRef.current.style.opacity = opacity;
+    const flying = phase.kind === "flight";
+    if (flying !== motion.flying) {
+      motion.flying = flying;
+      planeRef.current.toggleAttribute("data-flying", flying);
+    }
     // Read right to left: roll around the nose (rotateY, with perspective so
     // the lower wing shrinks), then size and heading.
     planeRef.current.style.transform = `rotate(${motion.heading ?? 0}rad) scale(${scale}) perspective(${PLANE_PERSPECTIVE}px) rotateY(${motion.bank}rad)`;
