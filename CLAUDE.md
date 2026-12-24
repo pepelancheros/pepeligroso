@@ -68,7 +68,7 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 
 ### Contenido de las paradas
 
-- Datos en `src/data/worldTrip.js`. Cada parada tiene `status`: `visited`, `current` o `upcoming`. El scroll y el avión solo recorren las que no son `upcoming` (`splitTrip` en `tripStops.js`); las `upcoming` solo se dibujan como ruta punteada al final.
+- Datos reales en `src/data/worldTrip.js`; de prueba en `src/data/worldTripTest.js`. `tripData.js` (raíz) elige en el build: prueba en `npm run dev` y en ramas de Netlify distintas de `main` (variable `BRANCH`), reales en todo lo demás; `TRIP_DATA=real|test` lo fuerza. Cada parada tiene `status`: `visited`, `current` o `upcoming`. El scroll y el avión solo recorren las que no son `upcoming` (`splitTrip` en `tripStops.js`); las `upcoming` solo se dibujan como ruta punteada al final.
 - Cómo agregar una parada y dónde subir sus fotos: `src/views/AroundTheWorld/README.md`.
 - Fotos desde Cloudinary por public ID (`cloudinaryImageUrl` en `src/utilities/cloudinary.js`), recortadas a 4:5 y con `srcset`. Solo reciben URL cuando su parada está cerca (`photosRequested` en `AroundTheWorld.jsx`).
 - Panel y polaroids son tweens del mismo timeline con scrub que mueve `t`, ubicados en unidades de viaje (`getStopStart`). Se seleccionan con `data-stop-panel` y `data-polaroid`.

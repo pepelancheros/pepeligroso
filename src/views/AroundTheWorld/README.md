@@ -2,6 +2,17 @@
 
 Todo el contenido sale de [`src/data/worldTrip.js`](../../data/worldTrip.js). Agregar una parada es agregar un objeto al array, **en el orden del viaje**. No hay que tocar código.
 
+## Datos reales y de prueba
+
+| Archivo | Dónde se usa |
+|---|---|
+| `src/data/worldTrip.js` | **Reales.** Producción (`main`) y `npm run build` en tu computador. |
+| `src/data/worldTripTest.js` | **De prueba.** `npm run dev` y las ramas que no son `main` en Netlify, como `staging`. |
+
+Lo decide `tripData.js`, en la raíz del repo. Para ver los reales en desarrollo: `TRIP_DATA=real npm run dev`.
+
+## Campos
+
 **Los textos van en inglés** (`country`, `note`, `caption`, `alt`), como el resto de la página. Las fechas se muestran en inglés solas ("September 20, 2026").
 
 ```js
@@ -35,7 +46,7 @@ Reglas:
 - Tiene que haber al menos dos paradas, y una de ellas `visited` o `current`. Si solo hay una que no sea `upcoming` (antes del primer vuelo), el avión queda estacionado ahí, mirando hacia la primera `upcoming`.
 - **Al llegar a una ciudad nueva**, la que era `current` pasa a `visited` y la nueva (si era `upcoming`, ya está en la lista) pasa a `current`.
 
-En desarrollo (`npm start`), la consola avisa con `[worldTrip] ...` si algo de esto no se cumple.
+En desarrollo (`npm run dev`), la consola avisa con `[worldTrip] ...` si algo de esto no se cumple.
 
 ## Fotos
 

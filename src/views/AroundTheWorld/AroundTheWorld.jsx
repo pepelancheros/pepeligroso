@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { worldTrip } from "../../data/worldTrip.js";
+import { worldTripTest } from "../../data/worldTripTest.js";
 import {
   getStageSnap,
   useAssistedScroll,
@@ -31,8 +32,12 @@ import { MAX_POLAROIDS, Polaroids } from "./Polaroids/Polaroids.jsx";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+// Replaced at build time (tripData.js in the repo root), so the unused list
+// is dropped from the bundle.
+const trip = process.env.TRIP_DATA === "test" ? worldTripTest : worldTrip;
+
 // The scroll covers only the flown stops and ends parked at the last one.
-const { flownStops, upcomingStops } = splitTrip(worldTrip);
+const { flownStops, upcomingStops } = splitTrip(trip);
 const currentIndex = flownStops.findIndex((stop) => stop.status === "current");
 const lastIndex = flownStops.length - 1;
 const tripLength = getTripLength(flownStops.length);
