@@ -32,7 +32,7 @@ Las coordenadas se sacan de Google Maps: clic derecho sobre la ciudad y copiar e
 Reglas:
 
 - El orden de la lista debe ser primero las `visited`, luego como mucho una `current` y al final las `upcoming`.
-- Tiene que haber al menos dos paradas que no sean `upcoming`, porque la ruta necesita un tramo.
+- Tiene que haber al menos dos paradas, y una de ellas `visited` o `current`. Si solo hay una que no sea `upcoming` (antes del primer vuelo), el avión queda estacionado ahí, mirando hacia la primera `upcoming`.
 - **Al llegar a una ciudad nueva**, la que era `current` pasa a `visited` y la nueva (si era `upcoming`, ya está en la lista) pasa a `current`.
 
 En desarrollo (`npm start`), la consola avisa con `[worldTrip] ...` si algo de esto no se cumple.

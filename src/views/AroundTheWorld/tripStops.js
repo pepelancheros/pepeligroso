@@ -17,8 +17,8 @@ function warnAboutTrip(stops) {
   if (stops.filter((stop) => stop.status === "current").length > 1) {
     warn("More than one stop is current.");
   }
-  if (stops.filter((stop) => stop.status !== "upcoming").length < 2) {
-    warn("The globe needs at least two visited or current stops to draw a route.");
+  if (stops.length < 2 || stops.every((stop) => stop.status === "upcoming")) {
+    warn("The globe needs at least two stops, one of them visited or current.");
   }
 }
 

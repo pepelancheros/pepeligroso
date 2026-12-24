@@ -292,6 +292,9 @@ function GlobeScene({
         : null,
     [stops, upcomingStops]
   );
+  // Before the first flight there is no flown leg: the plane sits at the start
+  // of the first upcoming one.
+  const legs = path.legs.length > 0 ? path.legs : upcomingPath.legs.slice(0, 1);
   const reduceMotion = usePrefersReducedMotion();
   // Scratch array for the per-dot alphas, reused every frame.
   const lookaheadAlphas = useRef(null);
@@ -311,7 +314,7 @@ function GlobeScene({
   // ref and writing straight to the three objects skips React entirely: no
   // state, no re-render, just numbers on the mesh.
   useFrame(({ camera, size, clock }, delta) => {
-    const route = getRoutePosition(tRef.current, path.legs);
+    const route = getRoutePosition(tRef.current, legs, stops.length);
     const { phase, leg, s } = route;
     const isIntro = phase.kind === "intro";
     if (isIntro && !reduceMotion) {
@@ -413,7 +416,7 @@ function GlobeScene({
       upcomingMaterials.rings.opacity = fade * UPCOMING_RINGS_OPACITY;
     }
 
-    const nose = getHeadingSource(route, path.legs);
+    const nose = getHeadingSource(route, legs);
     const target = getScreenHeading(nose.leg, nose.s, globe, camera, size);
     let bankTarget = 0;
     if (target !== null) {
@@ -568,11 +571,11 @@ export function Globe({ tRef, stops, upcomingStops, currentIndex }) {
   const starsRef = useRef(null);
   const [webGL] = useState(hasWebGL);
 
-  // A route needs at least one leg; tripStops.js warns about it in development.
-  if (stops.length < 2) {
+  // The plane needs a leg, flown or upcoming; tripStops.js warns in development.
+  if (stops.length === 0 || stops.length + upcomingStops.length < 2) {
     return (
       <p className={STATUS_CLASSES}>
-        Add at least two stops to draw the route.
+        The route is on its way.
       </p>
     );
   }

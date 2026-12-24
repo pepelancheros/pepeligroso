@@ -305,8 +305,9 @@ export function AroundTheWorldView() {
             />
           ))}
 
-          {/* One shared grid cell: panels stack, the box fits the tallest. */}
-          <div className="pointer-events-none absolute inset-x-4 top-24 grid text-shadow-md text-shadow-beige-500 space-transition space:text-shadow-space-bg md:inset-x-auto md:left-[5vw] md:top-1/2 md:w-80 md:-translate-y-1/2">
+          {/* One shared grid cell: panels stack, the box fits the tallest.
+              Short stages (phones on their side) center it below the navbar. */}
+          <div className="pointer-events-none absolute inset-x-4 top-24 grid text-shadow-md text-shadow-beige-500 space-transition space:text-shadow-space-bg md:inset-x-auto md:left-[5vw] md:top-1/2 md:w-80 md:-translate-y-1/2 md:[@media(height<500px)]:mt-10">
             {flownStops.map((stop, i) => (
               <StopPanel
                 key={stop.city}

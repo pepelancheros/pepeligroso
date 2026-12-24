@@ -31,7 +31,8 @@ export function getArcPoint(leg, s, target) {
 /**
  * Precomputes the route once: the legs between stops and every dot along
  * them, packed in a Float32Array (x, y, z, x, y, z...) ready for a
- * BufferGeometry. Needs at least two stops. Lower density = dotted route.
+ * BufferGeometry. A single stop gives no legs and no dots. Lower density =
+ * dotted route.
  */
 export function createFlightPath(
   stops,
@@ -76,9 +77,10 @@ export function createFlightPath(
  * Where the plane is at t: the leg it's on and how far into it (s, 0–1).
  * At a stop it waits at the start of the next leg; at the last stop, at the
  * end of the previous one. The flight is eased so it speeds up and slows down.
+ * With one stop, legs holds just the upcoming leg the parked plane faces.
  */
-export function getRoutePosition(t, legs) {
-  const phase = getPhase(t, legs.length + 1);
+export function getRoutePosition(t, legs, stopCount) {
+  const phase = getPhase(t, stopCount);
   const { kind, stopIndex, progress } = phase;
 
   if (kind === "flight") {
