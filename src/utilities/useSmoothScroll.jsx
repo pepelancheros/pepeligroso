@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import gsap from "gsap";
@@ -15,7 +15,9 @@ export function useSmoothScroll(options) {
   const optionsRef = useRef(options);
   const reduceMotion = usePrefersReducedMotion();
 
-  useEffect(() => {
+  // Layout effect: on leaving, Lenis must be gone before useScrollToTop runs,
+  // or a scroll in progress would carry on in the next page.
+  useLayoutEffect(() => {
     if (reduceMotion) return;
 
     const lenis = new Lenis(optionsRef.current);

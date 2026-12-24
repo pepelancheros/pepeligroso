@@ -5,8 +5,9 @@ import { useSmoothScroll } from "./useSmoothScroll.jsx";
 const STAGE_EASE = "sine.inOut";
 const stageEasing = gsap.parseEase(STAGE_EASE);
 
-// Ignores float noise around a stage, not real scrolls.
-const STAGE_EPSILON = 1e-4;
+// One pixel of scroll, as progress. Browsers round the scroll position, so a
+// page resting on a stage can sit a fraction of a pixel off it.
+const getTolerance = ({ start, end }) => 1 / (end - start);
 
 // A wheel event starts a new gesture after a pause, or when its delta jumps
 // above the previous one: trackpad inertia only ever decays, a new swipe ramps up.
@@ -17,8 +18,14 @@ const MIN_GESTURE_DELTA = 2;
 
 // Index of the stage in the scroll direction (1 down, -1 up), or -1. With
 // `includeCurrent`, progress already sitting on a stage returns that stage.
-function getStageIndex(stagePoints, progress, direction, includeCurrent) {
-  const offset = includeCurrent ? -STAGE_EPSILON : STAGE_EPSILON;
+function getStageIndex(
+  stagePoints,
+  progress,
+  direction,
+  tolerance,
+  includeCurrent
+) {
+  const offset = includeCurrent ? -tolerance : tolerance;
   if (direction > 0) {
     return stagePoints.findIndex((point) => point > progress + offset);
   }
@@ -33,7 +40,15 @@ function getStageIndex(stagePoints, progress, direction, includeCurrent) {
 export function getStageSnap(stagePoints, stageDurations, reduceMotion) {
   return {
     snapTo: (progress, self) =>
-      stagePoints[getStageIndex(stagePoints, progress, self.direction, true)],
+      stagePoints[
+        getStageIndex(
+          stagePoints,
+          progress,
+          self.direction,
+          getTolerance(self),
+          true
+        )
+      ],
     delay: 0.1,
     // GSAP scales a { min, max } duration by the distance snapped.
     duration: reduceMotion
@@ -89,7 +104,8 @@ export function useAssistedScroll(stagePoints, timelineRef, stageDurations) {
       const target = getStageIndex(
         stagePoints,
         scrollTrigger.progress,
-        direction
+        direction,
+        getTolerance(scrollTrigger)
       );
       if (target === -1) return false;
 

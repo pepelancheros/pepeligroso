@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar/Navbar.jsx";
+import { useScrollToTop } from "./utilities/useScrollToTop.jsx";
 import { SpaceModeContext } from "./utilities/useSpaceMode.jsx";
 import { HomeView } from "./views/Home/Home.jsx";
 import { PhotographyView } from "./views/Photography/Photography.jsx";
@@ -14,6 +15,8 @@ const AroundTheWorldView = lazy(() =>
 );
 
 function App() {
+  useScrollToTop();
+
   // Set by /around-the-world (useSpaceMode), read by the navbar.
   const [spaceMode, setSpaceMode] = useState(false);
   const spaceModeValue = useMemo(() => [spaceMode, setSpaceMode], [spaceMode]);

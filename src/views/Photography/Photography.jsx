@@ -265,7 +265,6 @@ export function PhotographyView() {
 
   useEffect(() => {
     setLightboxIndex(isMobile && slug ? 0 : null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, isMobile]);
 

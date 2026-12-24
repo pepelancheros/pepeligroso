@@ -4,6 +4,8 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 
 - **Node 22** (`.nvmrc`, que Netlify también lee). Tailwind v4 exige Node ≥ 20: con 16/18 el build falla, y un `npm i` hecho con el npm de Node 16 no instala los binarios nativos de Tailwind.
 - Rutas: `src/App.jsx` (`<Routes>` dentro del `<BrowserRouter>` de `src/main.jsx`). Una vista por carpeta en `src/views/<Nombre>/`.
+- Scroll al navegar: `useScrollToTop` (`src/utilities/useScrollToTop.jsx`, llamado en `App.jsx`) abre cada página en scroll 0; atrás, adelante y recargar quedan en manos del navegador. No agregar `window.scrollTo` en las vistas para esto.
+- Al cambiar `webpack.*.js` o `tripData.js` hay que reiniciar `npm run dev`: la configuración solo se lee al arrancar.
 - Design system: `DESIGN_SYSTEM.md` (estado actual + propuesta de consolidación).
 - **Idioma en código**: todo código, nombre de archivo y comentario nuevo va en inglés (componentes en PascalCase, una carpeta por vista o componente, hooks como `useX.jsx` en `src/utilities/`). Los comentarios en español que queden en archivos existentes se traducen a inglés cuando toque editarlos (por ejemplo, al migrar cada vista o componente de Sass a Tailwind).
 
@@ -68,7 +70,8 @@ Portafolio personal. React 18 + react-router-dom 7, bundle con webpack 5 + Babel
 
 ### Contenido de las paradas
 
-- Datos reales en `src/data/worldTrip.js`; de prueba en `src/data/worldTripTest.js`. `tripData.js` (raíz) elige en el build: prueba en `npm run dev` y en ramas de Netlify distintas de `main` (variable `BRANCH`), reales en todo lo demás; `TRIP_DATA=real|test` lo fuerza. Cada parada tiene `status`: `visited`, `current` o `upcoming`. El scroll y el avión solo recorren las que no son `upcoming` (`splitTrip` en `tripStops.js`); las `upcoming` solo se dibujan como ruta punteada al final.
+- Datos reales en `src/data/worldTrip.js`; de prueba en `src/data/worldTripTest.js`. `tripData.js` (raíz) elige en el build: prueba en `npm run dev` y en ramas de Netlify distintas de `main` (variable `BRANCH`), reales en todo lo demás; `TRIP_DATA=real|test` lo fuerza.
+- Cada parada tiene `status`: `visited`, `current` o `upcoming`. El scroll y el avión solo recorren las que no son `upcoming` (`splitTrip` en `tripStops.js`); las `upcoming` solo se dibujan como ruta punteada al final.
 - Cómo agregar una parada y dónde subir sus fotos: `src/views/AroundTheWorld/README.md`.
 - Fotos desde Cloudinary por public ID (`cloudinaryImageUrl` en `src/utilities/cloudinary.js`), recortadas a 4:5 y con `srcset`. Solo reciben URL cuando su parada está cerca (`photosRequested` en `AroundTheWorld.jsx`).
 - Panel y polaroids son tweens del mismo timeline con scrub que mueve `t`, ubicados en unidades de viaje (`getStopStart`). Se seleccionan con `data-stop-panel` y `data-polaroid`.
