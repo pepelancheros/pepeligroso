@@ -77,6 +77,11 @@
    mode). E.g. text-red-500 space:text-space-red. */
 @custom-variant space (&:where([data-space], [data-space] *));
 
+/* md split by height, for /around-the-world: short is a phone on its side.
+   500px matches SHORT_STAGE in deskIntro.js. */
+@custom-variant roomy (@media (width >= 48rem) and (height >= 500px));
+@custom-variant short (@media (width >= 48rem) and (height < 500px));
+
 /*
  * 0.7 s fade between beige and space. Only elements with their own color need
  * it: elements that inherit color animate with their parent.

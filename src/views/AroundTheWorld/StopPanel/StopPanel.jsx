@@ -7,9 +7,9 @@ const LABEL_CLASSES = `m-0 font-mono text-xs uppercase tracking-widest text-blac
 
 function UpcomingList({ stops }) {
   return (
-    <div className="space-transition mt-4 border-0 border-t border-dashed border-black-500/40 pt-3 space:border-space-line md:mt-6 md:pt-4">
+    <div className="space-transition mt-4 border-0 border-t border-dashed border-black-500/40 pt-3 space:border-space-line roomy:mt-6 roomy:pt-4">
       <p className={LABEL_CLASSES}>Coming up</p>
-      <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-body text-sm md:mt-2">
+      <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-body text-sm roomy:mt-2">
         {stops.map((stop) => (
           <li key={stop.city}>
             {stop.city}, {stop.country}
@@ -42,9 +42,9 @@ export function StopPanel({ stop, stopIndex, upcomingStops }) {
       {/* Tusker's caps rise above leading-none, hence the gap below. On
           phones the badge shares the country's line: the last panel is the
           tallest, and a row less keeps it clear of the plane. */}
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 md:mb-4 md:block">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 roomy:mb-4 roomy:block">
         {isCurrent && (
-          <p className="m-0 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 text-shadow-none md:mb-3">
+          <p className="m-0 inline-block rounded-full bg-red-500 px-3 py-1 font-mono text-xs uppercase tracking-widest text-beige-500 text-shadow-none roomy:mb-3">
             We’re here
           </p>
         )}
@@ -52,17 +52,17 @@ export function StopPanel({ stop, stopIndex, upcomingStops }) {
           {stop.country}
         </p>
       </div>
-      <h2 className="m-0 font-display text-5xl font-normal uppercase leading-none md:text-7xl">
+      <h2 className="m-0 font-display text-5xl font-normal uppercase leading-none roomy:text-7xl">
         {stop.city}
       </h2>
       {stop.arrival && (
-        <p className="m-0 mt-1 font-mono text-xs md:mt-2 md:text-sm">
+        <p className="m-0 mt-1 font-mono text-xs roomy:mt-2 roomy:text-sm">
           Arrived{" "}
           <time dateTime={stop.arrival}>{formatArrival(stop.arrival)}</time>
         </p>
       )}
       {stop.note && (
-        <p className="m-0 mt-2 line-clamp-3 font-body text-sm leading-relaxed md:mt-4 md:line-clamp-none md:text-base">
+        <p className="m-0 mt-2 line-clamp-3 font-body text-sm leading-relaxed roomy:mt-4 roomy:line-clamp-none roomy:text-base">
           {stop.note}
         </p>
       )}

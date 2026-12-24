@@ -1,12 +1,11 @@
-// Which stops /around-the-world is built with: "real" (src/data/worldTrip.js)
-// or "test" (src/data/worldTripTest.js). Real unless this is clearly a Netlify
-// build of another branch, so test data can't reach production by accident.
-// BRANCH is set by Netlify. TRIP_DATA=real|test overrides everything.
+// Stops for /around-the-world: "real" (worldTrip.js) or "test" (worldTripTest.js).
+// Builds use real, except on Netlify branches (BRANCH) other than main.
 const { DefinePlugin } = require("webpack");
 
 const PRODUCTION_BRANCH = "main";
 
-function getBuildTripData({ BRANCH } = process.env) {
+function getBuildTripData() {
+  const { BRANCH } = process.env;
   return BRANCH && BRANCH !== PRODUCTION_BRANCH ? "test" : "real";
 }
 

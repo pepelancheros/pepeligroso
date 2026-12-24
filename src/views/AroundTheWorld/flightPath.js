@@ -74,10 +74,9 @@ export function createFlightPath(
 }
 
 /**
- * Where the plane is at t: the leg it's on and how far into it (s, 0–1).
- * At a stop it waits at the start of the next leg; at the last stop, at the
- * end of the previous one. The flight is eased so it speeds up and slows down.
- * With one stop, legs holds just the upcoming leg the parked plane faces.
+ * Leg and eased progress (s, 0–1) at t. A parked plane waits at the start of
+ * the next leg; at the last stop, at the end of the previous one. With one
+ * stop, legs holds just the upcoming leg it faces.
  */
 export function getRoutePosition(t, legs, stopCount) {
   const phase = getPhase(t, stopCount);

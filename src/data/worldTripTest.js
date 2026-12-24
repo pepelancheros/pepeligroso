@@ -1,6 +1,5 @@
-// Test stops: placeholder photos (photography/guatemala), made-up dates and
-// notes. Same fields as worldTrip.js. Never in production: see tripData.js in
-// the repo root.
+// Test stops: placeholder photos (photography/guatemala), made-up dates and notes.
+// Never in production (tripData.js). Same fields as worldTrip.js.
 export const worldTripTest = [
   {
     city: "Bogotá",
