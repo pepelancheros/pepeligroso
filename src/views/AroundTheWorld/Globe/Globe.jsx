@@ -314,6 +314,9 @@ function GlobeScene({
   // ref and writing straight to the three objects skips React entirely: no
   // state, no re-render, just numbers on the mesh.
   useFrame(({ camera, size, clock }, delta) => {
+    // When leaving the page, a last frame can run after React removed the DOM.
+    if (!planeRef.current) return;
+
     const route = getRoutePosition(tRef.current, legs, stops.length);
     const { phase, leg, s } = route;
     const isIntro = phase.kind === "intro";
